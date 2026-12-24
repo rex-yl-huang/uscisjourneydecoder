@@ -290,6 +290,90 @@
     body[data-view="classic"] .lucide {
       stroke-width: 1.75;
     }
+
+    /* Classic View readability: catch Tailwind/JS-generated utility classes. */
+    body[data-view="classic"] [class*="text-slate-"],
+    body[data-view="classic"] [class*="text-gray-"],
+    body[data-view="classic"] [class*="text-zinc-"],
+    body[data-view="classic"] [class*="text-neutral-"],
+    body[data-view="classic"] [class*="text-blue-"],
+    body[data-view="classic"] [class*="text-indigo-"],
+    body[data-view="classic"] [class*="text-purple-"] {
+      color: #d4d4d4 !important;
+    }
+    body[data-view="classic"] [class*="text-slate-400"],
+    body[data-view="classic"] [class*="text-slate-300"],
+    body[data-view="classic"] [class*="text-slate-500"],
+    body[data-view="classic"] [class*="text-slate-600"],
+    body[data-view="classic"] [class*="text-gray-400"],
+    body[data-view="classic"] [class*="text-gray-500"],
+    body[data-view="classic"] [class*="text-gray-600"],
+    body[data-view="classic"] [class*="text-neutral-400"],
+    body[data-view="classic"] [class*="text-neutral-500"],
+    body[data-view="classic"] [class*="text-neutral-600"] {
+      color: #a8a8a8 !important;
+    }
+    body[data-view="classic"] [class*="bg-slate-"],
+    body[data-view="classic"] [class*="bg-gray-"],
+    body[data-view="classic"] [class*="bg-zinc-"],
+    body[data-view="classic"] [class*="bg-neutral-"],
+    body[data-view="classic"] [class*="bg-blue-50"],
+    body[data-view="classic"] [class*="bg-indigo-50"],
+    body[data-view="classic"] [class*="bg-purple-50"] {
+      background-color: #171717 !important;
+      color: #d4d4d4 !important;
+      border-color: #626262 !important;
+    }
+    body[data-view="classic"] [class*="bg-slate-900"] {
+      background-color: #303030 !important;
+      color: #f5f5f5 !important;
+      border-color: #a8a8a8 !important;
+    }
+    body[data-view="classic"] [class*="border-slate-"],
+    body[data-view="classic"] [class*="border-gray-"],
+    body[data-view="classic"] [class*="border-zinc-"],
+    body[data-view="classic"] [class*="border-neutral-"],
+    body[data-view="classic"] [class*="divide-slate-"],
+    body[data-view="classic"] [class*="divide-gray-"] {
+      border-color: #626262 !important;
+    }
+    body[data-view="classic"] [class*="text-emerald-"] {
+      color: #bdbdbd !important;
+    }
+    body[data-view="classic"] [class*="bg-emerald-50"],
+    body[data-view="classic"] [class*="bg-emerald-100"] {
+      background-color: #1d1d1d !important;
+      color: #d4d4d4 !important;
+      border-color: #626262 !important;
+    }
+    body[data-view="classic"] [class*="text-rose-"],
+    body[data-view="classic"] [class*="text-red-"] {
+      color: #ff8a8a !important;
+    }
+    body[data-view="classic"] [class*="bg-rose-"],
+    body[data-view="classic"] [class*="bg-red-"] {
+      background-color: #241414 !important;
+      color: #ffb0b0 !important;
+      border-color: #8a4a4a !important;
+    }
+    body[data-view="classic"] [class*="text-amber-"] {
+      color: #ffb000 !important;
+    }
+    body[data-view="classic"] [class*="bg-amber-"] {
+      background-color: #1a1405 !important;
+      color: #ffd166 !important;
+      border-color: #b37b00 !important;
+    }
+    body[data-view="classic"] [class*="opacity-"] {
+      opacity: 1 !important;
+    }
+    body[data-view="classic"] button:disabled,
+    body[data-view="classic"] [aria-disabled="true"] {
+      color: #a8a8a8 !important;
+      background-color: #1d1d1d !important;
+      border-color: #626262 !important;
+      opacity: 1 !important;
+    }
   </style>
 </head>
 <body data-view="modern" class="min-h-screen flex flex-col font-sans text-slate-900 bg-slate-50 overflow-x-hidden">
