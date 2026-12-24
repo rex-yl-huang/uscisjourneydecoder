@@ -53,12 +53,20 @@
     .animate-fade-in {
       animation: fadeIn 0.2s ease-out forwards;
     }
+    .tab-btn {
+      white-space: normal !important;
+    }
+    .dashboard-tabs {
+      flex-wrap: wrap;
+      overflow: visible;
+    }
 
     /* ---------- Classic View (Retro ASCII Terminal Aesthetic) ---------- */
     body[data-view="classic"] {
-      background-color: #0a0e0a !important;
-      color: #33ff66 !important;
+      background-color: #0d0d0d !important;
+      color: #d4d4d4 !important;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+      line-height: 1.55;
     }
     body[data-view="classic"]::after {
       content: "";
@@ -68,8 +76,8 @@
       z-index: 90;
       background: repeating-linear-gradient(
         to bottom,
-        rgba(51, 255, 102, 0.025) 0px,
-        rgba(51, 255, 102, 0.025) 1px,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
         transparent 1px,
         transparent 3px
       );
@@ -80,6 +88,39 @@
       border-radius: 0 !important;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
       box-shadow: none !important;
+    }
+    body[data-view="classic"] main p,
+    body[data-view="classic"] main td,
+    body[data-view="classic"] main th,
+    body[data-view="classic"] main li,
+    body[data-view="classic"] main label,
+    body[data-view="classic"] main button,
+    body[data-view="classic"] main input,
+    body[data-view="classic"] main select,
+    body[data-view="classic"] main textarea {
+      line-height: 1.5;
+    }
+    body[data-view="classic"] main table {
+      font-size: 0.8125rem;
+    }
+    body[data-view="classic"] main table th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    body[data-view="classic"] main table td {
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+    }
+    body[data-view="classic"] main .text-\[10px\],
+    body[data-view="classic"] main .text-\[11px\],
+    body[data-view="classic"] main .text-xs {
+      font-size: 0.8125rem !important;
+      line-height: 1.45;
+    }
+    body[data-view="classic"] main .text-sm {
+      font-size: 0.9375rem !important;
+      line-height: 1.5;
     }
     body[data-view="classic"] header,
     body[data-view="classic"] footer,
@@ -98,8 +139,8 @@
     body[data-view="classic"] #confirm-modal > div.relative,
     body[data-view="classic"] .bg-white {
       background-color: #0b0f0c !important;
-      border-color: #1f5c30 !important;
-      color: #33ff66 !important;
+      border-color: #4a4a4a !important;
+      color: #d4d4d4 !important;
     }
     body[data-view="classic"] #drawer-panel .bg-slate-50,
     body[data-view="classic"] #drawer-panel .bg-slate-50\/50,
@@ -110,8 +151,8 @@
     body[data-view="classic"] #share-modal .bg-slate-100,
     body[data-view="classic"] main table thead,
     body[data-view="classic"] main .case-card .bg-slate-50 {
-      background-color: #0d140e !important;
-      border-color: #1f5c30 !important;
+      background-color: #141414 !important;
+      border-color: #4a4a4a !important;
     }
     body[data-view="classic"] .border-slate-100,
     body[data-view="classic"] .border-slate-200,
@@ -121,7 +162,7 @@
     body[data-view="classic"] .border-emerald-200,
     body[data-view="classic"] .divide-slate-100 > *,
     body[data-view="classic"] .divide-slate-200 > * {
-      border-color: #1f5c30 !important;
+      border-color: #4a4a4a !important;
     }
     body[data-view="classic"] .text-slate-900,
     body[data-view="classic"] .text-slate-800,
@@ -132,12 +173,12 @@
     body[data-view="classic"] .text-indigo-900,
     body[data-view="classic"] .text-emerald-700,
     body[data-view="classic"] .text-emerald-800 {
-      color: #33ff66 !important;
+      color: #d4d4d4 !important;
     }
     body[data-view="classic"] .text-slate-600,
     body[data-view="classic"] .text-slate-500,
     body[data-view="classic"] .text-slate-400 {
-      color: #62b879 !important;
+      color: #a3a3a3 !important;
     }
     body[data-view="classic"] .bg-amber-50,
     body[data-view="classic"] .bg-amber-50\/35,
@@ -162,34 +203,34 @@
     body[data-view="classic"] .bg-blue-600,
     body[data-view="classic"] .bg-slate-900,
     body[data-view="classic"] .bg-emerald-600 {
-      background-color: #12331b !important;
-      color: #33ff66 !important;
-      border: 1px solid #33ff66 !important;
+      background-color: #242424 !important;
+      color: #e5e5e5 !important;
+      border: 1px solid #b5b5b5 !important;
     }
     body[data-view="classic"] .bg-blue-600:hover,
     body[data-view="classic"] .bg-slate-900:hover,
     body[data-view="classic"] .bg-emerald-600:hover {
-      background-color: #1d4d2a !important;
+      background-color: #303030 !important;
     }
     body[data-view="classic"] .bg-slate-100,
     body[data-view="classic"] .bg-emerald-50,
     body[data-view="classic"] .bg-blue-50,
     body[data-view="classic"] .bg-indigo-50\/60,
     body[data-view="classic"] .bg-purple-50 {
-      background-color: #0d1a10 !important;
-      border-color: #1f5c30 !important;
-      color: #33ff66 !important;
+      background-color: #171717 !important;
+      border-color: #4a4a4a !important;
+      color: #d4d4d4 !important;
     }
     body[data-view="classic"] input,
     body[data-view="classic"] select,
     body[data-view="classic"] textarea {
-      background-color: #070b08 !important;
-      color: #33ff66 !important;
-      border: 1px solid #2b7a42 !important;
+      background-color: #111111 !important;
+      color: #d4d4d4 !important;
+      border: 1px solid #626262 !important;
     }
     body[data-view="classic"] input::placeholder,
     body[data-view="classic"] textarea::placeholder {
-      color: #3b7d4e !important;
+      color: #858585 !important;
     }
     body[data-view="classic"] #app-brand-title {
       text-transform: uppercase;
@@ -203,16 +244,16 @@
     body[data-view="classic"] .tab-btn::before { content: "[ "; opacity: 0.65; }
     body[data-view="classic"] .tab-btn::after { content: " ]"; opacity: 0.65; }
     body[data-view="classic"] #kpi-strip > div {
-      border: 1px solid #2b7a42 !important;
-      background-color: #0d140e !important;
+      border: 1px solid #626262 !important;
+      background-color: #141414 !important;
     }
     body[data-view="classic"] #kpi-strip > div > div:first-child span {
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #62b879 !important;
+      color: #a3a3a3 !important;
     }
     body[data-view="classic"] tr.case-row:hover {
-      background-color: #112115 !important;
+      background-color: #1d1d1d !important;
     }
     body[data-view="classic"] #classic-footer-bar {
       display: block !important;
@@ -223,9 +264,9 @@
     body[data-view="classic"] #drive-alert-modern-text { display: none !important; }
     body[data-view="classic"] #drive-alert-classic-text { display: inline !important; }
     body[data-view="classic"] #btn-drive-status-badge {
-      border-color: #2b7a42 !important;
-      background-color: #0d140e !important;
-      color: #33ff66 !important;
+      border-color: #626262 !important;
+      background-color: #141414 !important;
+      color: #d4d4d4 !important;
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
@@ -236,15 +277,15 @@
       color: #ffb000 !important;
     }
     body[data-view="classic"] #view-toggle-wrap {
-      border-color: #2b7a42 !important;
-      background-color: #070b08 !important;
+      border-color: #626262 !important;
+      background-color: #111111 !important;
     }
     body[data-view="classic"] .view-toggle-btn[data-active="true"] {
-      background-color: #1a4726 !important;
-      color: #33ff66 !important;
+      background-color: #303030 !important;
+      color: #e5e5e5 !important;
     }
     body[data-view="classic"] .view-toggle-btn[data-active="false"] {
-      color: #62b879 !important;
+      color: #a3a3a3 !important;
     }
     body[data-view="classic"] .lucide {
       stroke-width: 1.75;
@@ -364,7 +405,7 @@
     <section class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
       <div class="border-b border-slate-200 px-4 sm:px-5 pt-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <!-- Tabs -->
-        <nav class="flex items-center gap-1 -mb-px overflow-x-auto scrollbar-thin" role="tablist" aria-label="Dashboard views">
+        <nav class="dashboard-tabs flex items-center gap-1 gap-y-1 -mb-px min-w-0 w-full md:flex-1" role="tablist" aria-label="Dashboard views">
           <button type="button" data-tab="cases" class="tab-btn inline-flex items-center gap-2 px-3.5 py-2.5 text-sm font-medium border-b-2 transition whitespace-nowrap">
             <i data-lucide="layout-grid" class="w-4 h-4"></i>
             All Cases
@@ -658,7 +699,7 @@
       <p>Informational tracker only — not legal advice. Verify all official statuses and PDFs on myUSCIS and Case Status Online.</p>
       <p class="text-slate-400">Stored strictly in browser <code class="font-mono">localStorage</code></p>
     </div>
-    <div id="classic-footer-bar" class="hidden text-center text-[11px] tracking-wide text-[#33ff66]">
+    <div id="classic-footer-bar" class="hidden text-center text-[11px] tracking-wide text-[#d4d4d4]">
       <span id="classic-footer-status">STORAGE: LOCALSTORAGE // PII STRIP: ACTIVE // NOT LEGAL ADVICE</span>
     </div>
   </footer>
@@ -4220,10 +4261,10 @@
 
       // Retro ASCII Terminal PNG renderer for Classic View
       function renderClassicShareCanvas(ctx, c, W, H) {
-        const bg = '#0b0f0c';
-        const green = '#33ff66';
-        const greenDim = '#227a39';
-        const greenMuted = '#62b879';
+        const bg = '#0d0d0d';
+        const grey = '#d4d4d4';
+        const greyDim = '#666666';
+        const greyMuted = '#a3a3a3';
         const amber = '#ffb000';
         const mono = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 
@@ -4231,7 +4272,7 @@
         ctx.fillRect(0, 0, W, H);
 
         // Subtle scanlines
-        ctx.fillStyle = 'rgba(51, 255, 102, 0.028)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
         for (let sy = 0; sy < H; sy += 4) {
           ctx.fillRect(0, sy, W, 1);
         }
@@ -4243,10 +4284,10 @@
         const boxH = H - pad * 2;
 
         // Outer double-line terminal border
-        ctx.strokeStyle = green;
+        ctx.strokeStyle = grey;
         ctx.lineWidth = 2.5;
         ctx.strokeRect(boxX, boxY, boxW, boxH);
-        ctx.strokeStyle = greenDim;
+        ctx.strokeStyle = greyDim;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(boxX + 8, boxY + 8, boxW - 16, boxH - 16);
 
@@ -4261,34 +4302,34 @@
         const statusTxt = `[ ${daysInfo.isClosed ? 'CLOSED' : 'IN PROGRESS'}${daysInfo.days !== null ? ` :: ${daysInfo.days} ${daysInfo.days === 1 ? 'DAY' : 'DAYS'}` : ''} ]`;
 
         ctx.font = `700 22px ${mono}`;
-        ctx.fillStyle = greenMuted;
+        ctx.fillStyle = greyMuted;
         ctx.fillText('╔═ USCIS JOURNEY DECODER', lx, y);
 
         const sw = ctx.measureText(statusTxt).width;
-        ctx.fillStyle = green;
+        ctx.fillStyle = grey;
         ctx.fillText(statusTxt, lx + rw - sw, y);
         y += 40;
 
         // Title & Receipt
         const displayReceipt = state.shareMask ? maskReceiptNumber(c.receiptNumber) : c.receiptNumber;
         ctx.font = `700 38px ${mono}`;
-        ctx.fillStyle = green;
+        ctx.fillStyle = grey;
         ctx.fillText(`> FORM ${String(c.formType).toUpperCase()}`, lx, y);
         y += 48;
 
         ctx.font = `500 21px ${mono}`;
-        ctx.fillStyle = greenMuted;
+        ctx.fillStyle = greyMuted;
         ctx.fillText(truncateText(ctx, String(c.formName || '').toUpperCase(), rw), lx, y);
         y += 32;
 
         ctx.font = `700 22px ${mono}`;
-        ctx.fillStyle = green;
+        ctx.fillStyle = grey;
         ctx.fillText(`RECEIPT: ${displayReceipt}`, lx, y);
         y += 40;
 
         // ASCII divider
         ctx.font = `400 18px ${mono}`;
-        ctx.fillStyle = greenDim;
+        ctx.fillStyle = greyDim;
         ctx.fillText('─'.repeat(Math.floor(rw / 10.9)), lx, y);
         y += 28;
 
@@ -4301,7 +4342,7 @@
         const apiCount = displayTimeline.length - silentCount;
 
         ctx.font = `700 18px ${mono}`;
-        ctx.fillStyle = green;
+        ctx.fillStyle = grey;
         const colW = rw / 3;
         ctx.fillText(`FILED:  ${formatShortDate(c.submissionTimestamp || c.submissionDate).toUpperCase()}`, lx, y);
         ctx.fillText(`LAST:   ${formatShortDate(c.updatedAtTimestamp).toUpperCase()}`, lx + colW, y);
@@ -4309,13 +4350,13 @@
         y += 34;
 
         ctx.font = `400 18px ${mono}`;
-        ctx.fillStyle = greenDim;
+        ctx.fillStyle = greyDim;
         ctx.fillText('─'.repeat(Math.floor(rw / 10.9)), lx, y);
         y += 30;
 
         // Timeline heading
         ctx.font = `700 18px ${mono}`;
-        ctx.fillStyle = greenMuted;
+        ctx.fillStyle = greyMuted;
         ctx.fillText('TIMELINE [LATEST FIRST] ::', lx, y);
         y += 34;
 
@@ -4330,8 +4371,8 @@
         shown.forEach((ev, idx) => {
           const isSilent = ev.kind === 'silent';
           const hasNext = idx < shown.length - 1;
-          const color = isSilent ? amber : green;
-          const border = isSilent ? '#b37b00' : greenDim;
+          const color = isSilent ? amber : grey;
+          const border = isSilent ? '#b37b00' : greyDim;
 
           // Event terminal box
           ctx.strokeStyle = border;
@@ -4349,7 +4390,7 @@
           const dt = formatShortDate(ev.timestamp).toUpperCase();
           const dtw = ctx.measureText(dt).width;
           ctx.font = `500 17px ${mono}`;
-          ctx.fillStyle = isSilent ? amber : greenMuted;
+          ctx.fillStyle = isSilent ? amber : greyMuted;
           ctx.fillText(dt, lx + rw - dtw - 18, y + 14);
 
           // Meaning line
@@ -4357,13 +4398,13 @@
             ? 'RECORD TOUCHED (NO NEW EVENT CODE)'
             : String(ev.meaning.split('.')[0]).toUpperCase();
           ctx.font = `400 16px ${mono}`;
-          ctx.fillStyle = isSilent ? '#ffcf5c' : greenMuted;
+          ctx.fillStyle = isSilent ? '#ffcf5c' : greyMuted;
           ctx.fillText(truncateText(ctx, `> ${shortMeaning}`, rw - 36), lx + 18, y + (rowH === 68 ? 40 : 46));
 
           // Connector + gap marker
           if (hasNext) {
             const gapTxt = formatCompactGap(ev.epoch, shown[idx + 1].epoch);
-            ctx.strokeStyle = greenDim;
+            ctx.strokeStyle = greyDim;
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(lx + 24, y + rowH);
@@ -4380,17 +4421,17 @@
 
         if (hiddenCount > 0) {
           ctx.font = `500 16px ${mono}`;
-          ctx.fillStyle = greenMuted;
+          ctx.fillStyle = greyMuted;
           ctx.fillText(`... +${hiddenCount} EARLIER EVENT(S) OMITTED`, lx + 8, Math.min(y - 6, footerTop - 26));
         }
 
         // Bottom divider & footer
         ctx.font = `400 18px ${mono}`;
-        ctx.fillStyle = greenDim;
+        ctx.fillStyle = greyDim;
         ctx.fillText('─'.repeat(Math.floor(rw / 10.9)), lx, footerTop);
 
         ctx.font = `700 16px ${mono}`;
-        ctx.fillStyle = greenMuted;
+        ctx.fillStyle = greyMuted;
         const footTxt = '>> PII REDACTED // INFORMATIONAL ONLY // NOT LEGAL ADVICE <<';
         const ftw = ctx.measureText(footTxt).width;
         ctx.fillText(footTxt, (W - ftw) / 2, footerTop + 26);

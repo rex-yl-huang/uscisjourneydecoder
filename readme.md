@@ -50,7 +50,7 @@ Drive Sync stores a single `uscis-case-tracker-backup.json` file inside your acc
 
 * **Total Days in Progress:** Every Case Card, overview table row, Case Detail Drawer header, and exported PNG displays elapsed days from submission date to today (open cases) or to `updatedAtTimestamp` (closed cases).
 * **Time Between Each Event:** The latest-first Event Timeline shows the exact human-readable gap between consecutive events (`51 days later`, `3h 49m later`, `17m later`, `4s later`, or `Same moment`), counting synthetic `SILENT UPDATE` entries.
-* **Modern View / Classic View Toggle:** Switch between the crisp light-slate **Modern View** (default) and a retro phosphor-green ASCII terminal **Classic View** (`#0b0f0c` / `#33ff66` / amber `#ffb000` silent updates, zero-radius box borders, bracketed tabs, and subtle scanlines) directly from the header.
+* **Modern View / Classic View Toggle:** Switch between the crisp light-slate **Modern View** (default) and a high-contrast neutral-grey **Classic View** (`#0d0d0d` / `#d4d4d4`, larger terminal-style text, stronger borders and amber `#ffb000` silent updates) directly from the header.
 * **Share Journey PNG (100% Client-Side):** Render a high-res PNG via pure HTML5 `<canvas>` with **4:5 Portrait** (`1080×1350`) or **1:1 Square** (`1080×1080`), **Modern Light**, **Modern Dark**, or **Classic View**, **Mask Receipt Number** (ON by default), **Include Silent Updates** (ON by default), **Download PNG**, and **Copy Image to Clipboard**.
 * **Zero-Setup Manual Backup:** In **Sync & Backup**, click **Export Full Backup JSON** / **Import / Restore Backup JSON** (plain or AES-GCM encrypted) to back up manually without OAuth.
 
