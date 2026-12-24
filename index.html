@@ -317,6 +317,7 @@
     body[data-view="classic"] [class*="bg-gray-"],
     body[data-view="classic"] [class*="bg-zinc-"],
     body[data-view="classic"] [class*="bg-neutral-"],
+    body[data-view="classic"] [class*="bg-white/"],
     body[data-view="classic"] [class*="bg-blue-50"],
     body[data-view="classic"] [class*="bg-indigo-50"],
     body[data-view="classic"] [class*="bg-purple-50"] {
@@ -373,6 +374,11 @@
       background-color: #1d1d1d !important;
       border-color: #626262 !important;
       opacity: 1 !important;
+    }
+    body[data-view="classic"] .timeline-event-note {
+      background-color: #171717 !important;
+      color: #d4d4d4 !important;
+      border-color: #626262 !important;
     }
   </style>
 </head>
@@ -2425,7 +2431,7 @@
                       <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 text-slate-700 border border-slate-200">${esc(item.receiptNumber)} · ${esc(item.formType)}</span>
                     </div>
                     <p class="text-sm text-slate-700">${esc(item.meaning)}</p>
-                    ${item.note ? `<p class="text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-md px-2.5 py-1.5">${esc(item.note)}</p>` : ''}
+                    ${item.note ? `<p class="timeline-event-note text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-md px-2.5 py-1.5">${esc(item.note)}</p>` : ''}
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-0.5">
                       ${item.eventId && !isSilent ? `<span class="font-mono">eventId: ${esc(item.eventId)}</span>` : ''}
                       ${item.eventTimestamp ? `<span>eventTimestamp: <span class="font-mono">${esc(item.eventTimestamp)}</span></span>` : ''}
@@ -2573,7 +2579,7 @@
                   <span class="text-[11px] font-medium text-slate-600">${esc(formatPST(ev.timestamp))}</span>
                 </div>
                 <p class="text-xs text-slate-700 leading-relaxed">${esc(ev.meaning)}</p>
-                ${ev.note ? `<p class="text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-md px-2.5 py-1.5">${esc(ev.note)}</p>` : ''}
+                ${ev.note ? `<p class="timeline-event-note text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-md px-2.5 py-1.5">${esc(ev.note)}</p>` : ''}
                 <div class="grid grid-cols-1 gap-0.5 pt-1 text-[11px] font-mono text-slate-500">
                   ${isSilent
                     ? `<div>updatedAtTimestamp: ${esc(ev.timestamp)}</div>`
