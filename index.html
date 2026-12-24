@@ -628,7 +628,7 @@
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <h2 class="text-sm font-semibold text-slate-800">Change History</h2>
-            <p class="text-xs text-slate-500">Persistent log of baseline snapshots and every JSON import diff, ordered latest first. Click any entry to expand details.</p>
+            <p class="text-xs text-slate-500">Baseline snapshots and detected case changes, ordered latest first. Identical re-imports are omitted. Click any entry to expand details.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="history-filter-receipt" class="text-sm bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
@@ -639,7 +639,6 @@
               <option value="event">Event Update</option>
               <option value="silent">Silent Update</option>
               <option value="initial">Initial Snapshot</option>
-              <option value="none">No Change</option>
             </select>
           </div>
         </div>
@@ -2114,7 +2113,7 @@
         const tabCount = document.getElementById('tab-activity-count');
         if (tabCount) tabCount.textContent = String(totalTimeline);
         const histCount = document.getElementById('tab-history-count');
-        if (histCount) histCount.textContent = String(state.changeHistory.length);
+        if (histCount) histCount.textContent = String(state.changeHistory.filter(isTrueChangeHistoryEntry).length);
       }
 
       function populateFormFilter() {
@@ -2664,7 +2663,9 @@
 
           <!-- Quick link to Change History for this receipt -->
           ${(() => {
-            const receiptHistCount = state.changeHistory.filter(h => h.receiptNumber === c.receiptNumber).length;
+            const receiptHistCount = state.changeHistory.filter(h =>
+              h.receiptNumber === c.receiptNumber && isTrueChangeHistoryEntry(h)
+            ).length;
             return `
               <div class="flex items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50/50 px-3.5 py-2.5 text-xs">
                 <div class="flex items-center gap-2 text-indigo-900">
@@ -2921,13 +2922,18 @@
         return 'bg-slate-100 text-slate-700 border-slate-200';
       }
 
+      function isTrueChangeHistoryEntry(entry) {
+        return entry.classificationCategory !== 'none';
+      }
+
       function populateHistoryFilters() {
         const receiptSel = document.getElementById('history-filter-receipt');
         const classSel = document.getElementById('history-filter-class');
         if (!receiptSel || !classSel) return;
+        if (state.historyFilterClass === 'none') state.historyFilterClass = 'all';
         const receipts = Array.from(new Set([
           ...state.cases.map(c => c.receiptNumber),
-          ...state.changeHistory.map(h => h.receiptNumber)
+          ...state.changeHistory.filter(isTrueChangeHistoryEntry).map(h => h.receiptNumber)
         ])).sort();
         receiptSel.innerHTML = `<option value="all">All Receipts</option>` +
           receipts.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
@@ -2946,6 +2952,7 @@
         if (!listEl) return;
 
         const filtered = state.changeHistory
+          .filter(isTrueChangeHistoryEntry)
           .filter(h => {
             if (state.historyFilterReceipt !== 'all' && h.receiptNumber !== state.historyFilterReceipt) return false;
             if (state.historyFilterClass !== 'all' && h.classificationCategory !== state.historyFilterClass) return false;
@@ -3120,6 +3127,8 @@
         if (!state.pendingImport || state.pendingImport.length === 0) return;
         let added = 0;
         let updated = 0;
+        let unchanged = 0;
+        let latestImportedHistoryEntry = null;
 
         const importTime = new Date().toISOString();
         state.pendingImport.forEach(({ normalized, existing, diff }) => {
@@ -3160,8 +3169,14 @@
               apiEventsAfter: counts.apiCount,
               silentEventsAfter: counts.silentCount
             });
+            latestImportedHistoryEntry = state.changeHistory[0];
             added++;
           } else {
+            if (diff.classificationCategory === 'none') {
+              unchanged++;
+              return;
+            }
+
             // Preserve prior snapshot history (without nesting snapshots recursively)
             const priorSnapshot = {
               updatedAtTimestamp: existing.updatedAtTimestamp,
@@ -3222,22 +3237,34 @@
               apiEventsAfter: counts.apiCount,
               silentEventsAfter: counts.silentCount
             });
+            latestImportedHistoryEntry = state.changeHistory[0];
             updated++;
           }
         });
 
+        if (latestImportedHistoryEntry && (
+          (state.historyFilterReceipt !== 'all' && state.historyFilterReceipt !== latestImportedHistoryEntry.receiptNumber) ||
+          (state.historyFilterClass !== 'all' && state.historyFilterClass !== latestImportedHistoryEntry.classificationCategory)
+        )) {
+          state.historyFilterReceipt = 'all';
+          state.historyFilterClass = 'all';
+        }
+
         saveCases(false);
         state.pendingImport = null;
         document.getElementById('json-paste-input').value = '';
+        const savedCount = added + updated;
         document.getElementById('import-preview-panel').innerHTML = `
           <div class="text-center text-emerald-700 space-y-2 py-6">
             <i data-lucide="check-circle-2" class="w-9 h-9 mx-auto text-emerald-600"></i>
-            <p class="text-sm font-semibold">Saved to localStorage</p>
-            <p class="text-xs text-slate-600">${added} added, ${updated} updated. Switch to <strong>All Cases</strong> or <strong>Combined Activity Feed</strong> to inspect.</p>
+            <p class="text-sm font-semibold">${savedCount > 0 ? 'Saved to localStorage' : 'No changes to save'}</p>
+            <p class="text-xs text-slate-600">${added} added, ${updated} updated, ${unchanged} unchanged. Identical imports are omitted from Change History.</p>
           </div>
         `;
         renderAll();
-        showToast(`Saved ${added + updated} case snapshot${added + updated === 1 ? '' : 's'} to localStorage.`, 'success');
+        showToast(savedCount > 0
+          ? `Saved ${savedCount} case snapshot${savedCount === 1 ? '' : 's'} to localStorage; ${unchanged} unchanged.`
+          : 'No changes detected. Identical snapshot omitted from Change History.', 'success');
       }
 
       // Base64 helpers for Web Crypto AES-GCM

@@ -44,7 +44,7 @@ Drive Sync stores a single `uscis-case-tracker-backup.json` file inside your acc
 
 1. **Sign in to myUSCIS** directly at `https://myaccount.uscis.gov/sign-in` in your browser. This dashboard **never sees, requests, or stores your USCIS credentials**.
 2. Click **Refresh from USCIS** on any case card, table row, or inside the Case Detail Drawer (or use the **Quick Receipt Fetch** input inside **Import / Compare JSON**) to open `https://my.uscis.gov/account/case-service/api/cases/<RECEIPT>` in a new tab using your already-logged-in session.
-3. Copy the JSON from that tab, paste (`Ctrl/Cmd+V`) or upload it into **Import / Compare JSON** to automatically strip PII name fields, compute the diff, and record it in **Change History**.
+3. Copy the JSON from that tab, paste (`Ctrl/Cmd+V`) or upload it into **Import / Compare JSON** to automatically strip PII name fields and compute the diff. **Change History** records initial snapshots and detected changes; identical re-imports are omitted.
 
 ## Features & Visual Modes
 
