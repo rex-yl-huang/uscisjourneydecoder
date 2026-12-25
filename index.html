@@ -4,9 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>USCIS Journey Decoder</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./vendor/tailwind-3.4.17.js" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K" crossorigin="anonymous"></script>
+  <script src="./vendor/lucide-0.460.0.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge" crossorigin="anonymous"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -383,6 +382,7 @@
   </style>
 </head>
 <body data-view="modern" class="min-h-screen flex flex-col font-sans text-slate-900 bg-slate-50 overflow-x-hidden">
+  <div id="app-shell" hidden>
   <!-- Header -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -413,6 +413,10 @@
             <i data-lucide="upload" class="w-4 h-4"></i>
             <span>Import JSON</span>
           </button>
+          <button id="btn-local-vault-lock" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition whitespace-nowrap" title="Lock and hide local case data">
+            <i data-lucide="lock-keyhole" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Lock</span>
+          </button>
         </div>
       </div>
     </div>
@@ -431,12 +435,12 @@
       </p>
     </div>
 
-    <!-- Storage Restricted Banner (shown automatically if iframe blocks localStorage) -->
+    <!-- Storage warning (shown when the encrypted local vault cannot be persisted) -->
     <div id="storage-restricted-banner" class="hidden rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-900">
       <div class="flex items-start gap-2.5">
         <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
         <p class="leading-relaxed">
-          <strong class="font-semibold">Browser storage is restricted in this frame.</strong>
+          <strong class="font-semibold">Encrypted browser storage is unavailable.</strong>
           Changes stay in memory for this session only. Use <strong>Sync &amp; Backup</strong> to save via private Google Drive or download a manual backup JSON file.
         </p>
       </div>
@@ -555,6 +559,14 @@
             <option value="silent">Silent Update</option>
             <option value="event">Event / Notice Update</option>
           </select>
+          <label id="group-cases-control" class="inline-flex items-center gap-1.5 text-xs text-slate-600">
+            Group by
+            <select id="group-cases-by" class="text-sm bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
+              <option value="none">No grouping</option>
+              <option value="applicant">Applicant</option>
+              <option value="formType">Case type</option>
+            </select>
+          </label>
           <select id="filter-source" class="hidden text-sm bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
             <option value="all">All Event Types</option>
             <option value="NIEM 5.0">NIEM 5.0 API</option>
@@ -786,10 +798,10 @@
   <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 text-xs text-slate-500 border-t border-slate-200/70">
     <div id="modern-footer-bar" class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
       <p>Informational tracker only — not legal advice. Verify all official statuses and PDFs on myUSCIS and Case Status Online.</p>
-      <p class="text-slate-400">Stored strictly in browser <code class="font-mono">localStorage</code></p>
+      <p class="text-slate-400">Encrypted in this browser; the vault passphrase is never stored</p>
     </div>
     <div id="classic-footer-bar" class="hidden text-center text-[11px] tracking-wide text-[#d4d4d4]">
-      <span id="classic-footer-status">STORAGE: LOCALSTORAGE // APPLICANT LABEL SAVED // OTHER PII STRIPPED // NOT LEGAL ADVICE</span>
+      <span id="classic-footer-status">STORAGE: ENCRYPTED VAULT // APPLICANT LABEL SAVED // OTHER PII STRIPPED // NOT LEGAL ADVICE</span>
     </div>
   </footer>
 
@@ -807,7 +819,10 @@
               <span id="drawer-class-badge" class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">Silent Update</span>
               <span id="drawer-days-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">In Progress</span>
             </div>
-            <p id="drawer-applicant-name" class="hidden text-sm font-medium text-slate-700 mt-1"></p>
+            <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p id="drawer-applicant-name" class="hidden text-sm font-medium text-slate-700"></p>
+              <button id="btn-edit-applicant-label" type="button" class="text-[11px] font-medium text-indigo-700 hover:text-indigo-900 underline underline-offset-2">Add applicant name</button>
+            </div>
             <p id="drawer-subtitle" class="text-xs text-slate-500 mt-1 truncate">Form Name</p>
           </div>
           <button id="btn-close-drawer" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0" aria-label="Close case details">
@@ -1057,6 +1072,33 @@
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none"></div>
+  </div>
+
+  <div id="local-vault-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 px-4 py-8">
+    <section class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5">
+      <div class="space-y-1">
+        <h1 id="local-vault-title" class="text-xl font-semibold text-slate-900">Unlock your local case vault</h1>
+        <p id="local-vault-description" class="text-sm leading-relaxed text-slate-600">Your case data is encrypted in this browser. Enter your local vault passphrase to continue.</p>
+      </div>
+      <div id="local-vault-migration-notice" class="hidden rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        Existing unencrypted browser data will be moved into the encrypted vault when you set a passphrase. Keep this tab open until setup completes.
+      </div>
+      <div class="space-y-3">
+        <label class="block space-y-1">
+          <span class="text-xs font-semibold text-slate-700">Local vault passphrase</span>
+          <input id="local-vault-passphrase" type="password" autocomplete="current-password" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400" />
+        </label>
+        <label id="local-vault-confirm-wrap" class="hidden space-y-1">
+          <span class="text-xs font-semibold text-slate-700">Confirm passphrase</span>
+          <input id="local-vault-confirm" type="password" autocomplete="new-password" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400" />
+        </label>
+      </div>
+      <p class="text-[11px] leading-relaxed text-slate-500">Use at least 4 characters. The passphrase is never stored or sent to Google Drive. You will need it each time you open this page; keep a separate backup in case you forget it.</p>
+      <p id="local-vault-error" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" role="alert"></p>
+      <button id="local-vault-submit" type="button" class="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition">Unlock Vault</button>
+      <p id="local-vault-drive-note" class="text-center text-[11px] text-slate-500">Google Drive sync remains available after unlocking.</p>
+    </section>
+  </div>
 
   <script>
     (function () {
@@ -1064,6 +1106,8 @@
 
       const STORAGE_KEY = 'uscis_case_tracker_public_v1';
       const HISTORY_STORAGE_KEY = 'uscis_case_tracker_public_history_v1';
+      const LOCAL_VAULT_STORAGE_KEY = 'uscis_case_tracker_vault_v1';
+      const LOCAL_VAULT_KDF_ITERATIONS = 310000;
       const GDRIVE_CLIENT_ID_KEY = 'uscis_case_tracker_gdrive_client_id';
       const GDRIVE_LAST_SYNC_KEY = 'uscis_case_tracker_gdrive_last_sync';
       const VIEW_MODE_KEY = 'uscis_case_tracker_view_mode';
@@ -1388,6 +1432,7 @@
         changeHistory: [],
         activeTab: 'cases',
         searchQuery: '',
+        groupCasesBy: 'none',
         filterForm: 'all',
         filterStatus: 'all',
         filterSource: 'all',
@@ -1398,6 +1443,16 @@
         selectedReceipt: null,
         pendingImport: null, // array of { normalized, existing, diff, strippedKeys }
         storageAvailable: true,
+        vaultMode: 'setup',
+        vaultEnvelope: null,
+        pendingLegacyData: null,
+        legacyMigrationPending: false,
+        legacyRemovalFailed: false,
+        localVaultKey: null,
+        saveQueue: Promise.resolve(true),
+        lastVaultActivity: 0,
+        vaultLockTimer: null,
+        vaultActivityListenersBound: false,
         gdriveClientId: '',
         gdriveAccessToken: null,
         gdriveTokenExpiresAt: 0,
@@ -1444,7 +1499,7 @@
         return JSON.stringify(value);
       }
 
-      // Utility: safe localStorage probe & wrappers (fallback to memory in sandboxed iframes)
+      // Utility: safe browser-storage wrappers.
       function safeGetItem(key) {
         try {
           return window.localStorage.getItem(key);
@@ -1464,6 +1519,241 @@
         }
       }
 
+      function removeLegacyPlaintextData() {
+        try {
+          window.localStorage.removeItem(STORAGE_KEY);
+          window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+          return true;
+        } catch (err) {
+          state.storageAvailable = false;
+          return false;
+        }
+      }
+
+      function showLocalVault(mode, errorMessage) {
+        const overlay = document.getElementById('local-vault-overlay');
+        const setup = mode === 'setup';
+        document.getElementById('local-vault-title').textContent = setup
+          ? 'Create your local case vault'
+          : 'Unlock your local case vault';
+        document.getElementById('local-vault-description').textContent = setup
+          ? 'Choose a passphrase to encrypt your case records and Change History in this browser.'
+          : 'Your case data is encrypted in this browser. Enter your local vault passphrase to continue.';
+        document.getElementById('local-vault-migration-notice').classList.toggle(
+          'hidden',
+          !(setup && state.legacyMigrationPending)
+        );
+        document.getElementById('local-vault-confirm-wrap').classList.toggle('hidden', !setup);
+        document.getElementById('local-vault-passphrase').autocomplete = setup ? 'new-password' : 'current-password';
+        document.getElementById('local-vault-submit').textContent = setup ? 'Create Vault' : 'Unlock Vault';
+        const error = document.getElementById('local-vault-error');
+        error.textContent = errorMessage || '';
+        error.classList.toggle('hidden', !errorMessage);
+        overlay.classList.remove('hidden');
+        document.getElementById('app-shell').hidden = true;
+        setTimeout(() => document.getElementById('local-vault-passphrase').focus(), 0);
+      }
+
+      function validateVaultPayload(payload) {
+        if (!payload || !Array.isArray(payload.cases) || !Array.isArray(payload.changeHistory)) {
+          throw new Error('Vault data is invalid or incomplete. The encrypted data has not been changed.');
+        }
+        return payload;
+      }
+
+      async function deriveLocalVaultKey(passphrase, saltBytes) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error('Secure browser encryption is unavailable. Open this app on HTTPS or localhost.');
+        }
+        const keyMaterial = await window.crypto.subtle.importKey(
+          'raw',
+          new TextEncoder().encode(passphrase),
+          'PBKDF2',
+          false,
+          ['deriveKey']
+        );
+        return window.crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: saltBytes, iterations: LOCAL_VAULT_KDF_ITERATIONS, hash: 'SHA-256' },
+          keyMaterial,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      async function encryptLocalVaultPayload(payload, key, salt) {
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const ciphertext = await window.crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          key,
+          new TextEncoder().encode(JSON.stringify(payload))
+        );
+        return {
+          format: 'uscis-tracker-local-vault-v1',
+          cipher: 'AES-GCM',
+          kdf: 'PBKDF2-SHA256',
+          iterations: LOCAL_VAULT_KDF_ITERATIONS,
+          salt: bytesToBase64(salt),
+          iv: bytesToBase64(iv),
+          ciphertext: bytesToBase64(new Uint8Array(ciphertext))
+        };
+      }
+
+      async function decryptLocalVaultPayload(envelope, passphrase) {
+        if (!envelope || envelope.format !== 'uscis-tracker-local-vault-v1' ||
+            envelope.cipher !== 'AES-GCM' || envelope.kdf !== 'PBKDF2-SHA256' ||
+            envelope.iterations !== LOCAL_VAULT_KDF_ITERATIONS) {
+          throw new Error('The local vault format is invalid or unsupported. The stored data was left unchanged.');
+        }
+        const salt = base64ToBytes(envelope.salt);
+        const iv = base64ToBytes(envelope.iv);
+        const ciphertext = base64ToBytes(envelope.ciphertext);
+        const key = await deriveLocalVaultKey(passphrase, salt);
+        let plaintext;
+        try {
+          plaintext = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+        } catch (err) {
+          throw new Error('Incorrect passphrase or damaged vault data. No stored data was changed.');
+        }
+        try {
+          return { key, payload: validateVaultPayload(JSON.parse(new TextDecoder().decode(plaintext))) };
+        } catch (err) {
+          if (err instanceof Error && err.message.startsWith('Vault data is invalid')) throw err;
+          throw new Error('The vault was decrypted, but its contents could not be read. The stored data was left unchanged.');
+        }
+      }
+
+      function clearUnlockedData() {
+        closeDrawer();
+        closeSyncModal();
+        closeShareModal();
+        closeConfirm();
+        state.cases = [];
+        state.changeHistory = [];
+        state.pendingImport = null;
+        state.pendingEncryptedDrivePayload = null;
+        state.selectedReceipt = null;
+        state.shareReceipt = null;
+        state.searchQuery = '';
+        state.historyFilterReceipt = 'all';
+        state.localVaultKey = null;
+        state.gdriveAccessToken = null;
+        state.gdriveTokenExpiresAt = 0;
+        state.gdriveTokenClient = null;
+        document.getElementById('json-paste-input').value = '';
+        document.getElementById('search-input').value = '';
+        document.getElementById('sync-passphrase').value = '';
+        document.getElementById('drive-unlock-passphrase').value = '';
+        document.getElementById('import-preview-panel').innerHTML = '';
+        document.getElementById('toast-container').innerHTML = '';
+        document.getElementById('drawer-body').innerHTML = '';
+        document.getElementById('drawer-title').textContent = '';
+        document.getElementById('drawer-applicant-name').textContent = '';
+        const shareCanvas = document.getElementById('share-canvas');
+        shareCanvas.width = 1;
+        shareCanvas.height = 1;
+        renderAll();
+      }
+
+      function lockLocalVault() {
+        if (state.vaultMode !== 'unlocked') return;
+        state.vaultMode = 'locked';
+        clearTimeout(state.vaultLockTimer);
+        clearUnlockedData();
+        document.getElementById('local-vault-passphrase').value = '';
+        document.getElementById('local-vault-confirm').value = '';
+        showLocalVault('unlock');
+      }
+
+      function startVaultActivityMonitor() {
+        const refreshTimer = () => {
+          if (state.vaultMode !== 'unlocked') return;
+          state.lastVaultActivity = Date.now();
+          clearTimeout(state.vaultLockTimer);
+          state.vaultLockTimer = setTimeout(lockLocalVault, 15 * 60 * 1000);
+        };
+        if (!state.vaultActivityListenersBound) {
+          ['pointerdown', 'keydown', 'touchstart'].forEach(eventName => {
+            document.addEventListener(eventName, refreshTimer, { passive: true });
+          });
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.vaultMode === 'unlocked' &&
+                Date.now() - state.lastVaultActivity >= 15 * 60 * 1000) {
+              lockLocalVault();
+            }
+          });
+          state.vaultActivityListenersBound = true;
+        }
+        refreshTimer();
+      }
+
+      async function submitLocalVault() {
+        const passphrase = document.getElementById('local-vault-passphrase').value;
+        const submitButton = document.getElementById('local-vault-submit');
+        const setup = state.vaultMode === 'setup';
+        submitButton.disabled = true;
+        submitButton.textContent = setup ? 'Creating…' : 'Unlocking…';
+        try {
+          if (setup) {
+            if (passphrase.length < 4) {
+              throw new Error('Choose a passphrase with at least 4 characters.');
+            }
+            if (passphrase !== document.getElementById('local-vault-confirm').value) {
+              throw new Error('The passphrases do not match.');
+            }
+            const payload = validateVaultPayload(state.pendingLegacyData || {
+              cases: clone(DEFAULT_CASES),
+              changeHistory: clone(DEFAULT_CHANGE_HISTORY)
+            });
+            const salt = window.crypto.getRandomValues(new Uint8Array(16));
+            const key = await deriveLocalVaultKey(passphrase, salt);
+            const envelope = await encryptLocalVaultPayload(payload, key, salt);
+            if (state.storageAvailable && !safeSetItem(LOCAL_VAULT_STORAGE_KEY, JSON.stringify(envelope)) &&
+                state.legacyMigrationPending) {
+              throw new Error('The encrypted vault could not be saved in browser storage. Your existing data was left unchanged.');
+            }
+            const legacyRemoved = !state.legacyMigrationPending || !state.storageAvailable || removeLegacyPlaintextData();
+            state.vaultEnvelope = envelope;
+            state.localVaultKey = key;
+            state.cases = payload.cases;
+            state.changeHistory = payload.changeHistory;
+            state.pendingLegacyData = null;
+            state.legacyMigrationPending = false;
+            state.legacyRemovalFailed = !legacyRemoved;
+          } else {
+            if (!state.vaultEnvelope) {
+              throw new Error('The encrypted vault could not be read from browser storage. No data was changed.');
+            }
+            const unlocked = await decryptLocalVaultPayload(state.vaultEnvelope, passphrase);
+            state.localVaultKey = unlocked.key;
+            state.cases = unlocked.payload.cases;
+            state.changeHistory = unlocked.payload.changeHistory;
+            state.legacyRemovalFailed = state.storageAvailable && !removeLegacyPlaintextData();
+          }
+          state.vaultMode = 'unlocked';
+          document.getElementById('local-vault-overlay').classList.add('hidden');
+          document.getElementById('app-shell').hidden = false;
+          document.getElementById('local-vault-passphrase').value = '';
+          document.getElementById('local-vault-confirm').value = '';
+          renderAll();
+          updateDriveStatusBadge();
+          startDriveExpiryMonitor();
+          startVaultActivityMonitor();
+          attemptSilentDriveCheck();
+          if (!state.storageAvailable) {
+            showToast('Browser storage is unavailable. Case data will remain in this tab only; use Sync & Backup to preserve it.', 'warning');
+          }
+          if (state.legacyRemovalFailed) {
+            showToast('The encrypted vault is open, but old unencrypted browser copies could not be removed. Clear site data after exporting a backup.', 'warning');
+          }
+        } catch (err) {
+          showLocalVault(state.vaultMode === 'locked' ? 'unlock' : state.vaultMode, err.message || 'Could not open the local vault.');
+        } finally {
+          submitButton.disabled = false;
+          submitButton.textContent = state.vaultMode === 'setup' ? 'Create Vault' : 'Unlock Vault';
+        }
+      }
+
       function loadCases() {
         try {
           const testKey = '__uscis_probe__';
@@ -1474,59 +1764,83 @@
           state.storageAvailable = false;
         }
 
-        const raw = state.storageAvailable ? safeGetItem(STORAGE_KEY) : null;
-        if (!raw) {
-          state.cases = clone(DEFAULT_CASES);
-        } else {
-          try {
-            const parsed = JSON.parse(raw);
-            state.cases = Array.isArray(parsed) ? parsed : clone(DEFAULT_CASES);
-          } catch (e) {
-            state.cases = clone(DEFAULT_CASES);
-          }
-        }
-
-        const rawHist = state.storageAvailable ? safeGetItem(HISTORY_STORAGE_KEY) : null;
-        if (!rawHist) {
-          state.changeHistory = clone(DEFAULT_CHANGE_HISTORY);
-        } else {
-          try {
-            const parsedHist = JSON.parse(rawHist);
-            state.changeHistory = Array.isArray(parsedHist) ? parsedHist : clone(DEFAULT_CHANGE_HISTORY);
-          } catch (e) {
-            state.changeHistory = clone(DEFAULT_CHANGE_HISTORY);
-          }
-        }
-
         if (state.storageAvailable) {
           state.gdriveClientId = safeGetItem(GDRIVE_CLIENT_ID_KEY) || '';
           state.gdriveLastSync = safeGetItem(GDRIVE_LAST_SYNC_KEY) || null;
           const savedView = safeGetItem(VIEW_MODE_KEY);
           state.viewMode = (savedView === 'classic' || savedView === 'modern') ? savedView : 'modern';
-          saveCases(true);
+        }
+
+        const rawVault = state.storageAvailable ? safeGetItem(LOCAL_VAULT_STORAGE_KEY) : null;
+        if (rawVault) {
+          try {
+            state.vaultEnvelope = JSON.parse(rawVault);
+            state.vaultMode = 'locked';
+          } catch (err) {
+            state.vaultMode = 'locked';
+            showLocalVault('unlock', 'The encrypted vault could not be read. Its stored data was left unchanged.');
+            return;
+          }
         } else {
-          updateStorageBadge();
+          const rawCases = state.storageAvailable ? safeGetItem(STORAGE_KEY) : null;
+          const rawHistory = state.storageAvailable ? safeGetItem(HISTORY_STORAGE_KEY) : null;
+          try {
+            state.pendingLegacyData = {
+              cases: rawCases ? JSON.parse(rawCases) : clone(DEFAULT_CASES),
+              changeHistory: rawHistory ? JSON.parse(rawHistory) : clone(DEFAULT_CHANGE_HISTORY)
+            };
+            validateVaultPayload(state.pendingLegacyData);
+            state.legacyMigrationPending = Boolean(rawCases || rawHistory);
+            state.vaultMode = 'setup';
+          } catch (err) {
+            state.pendingLegacyData = null;
+            state.vaultMode = 'setup';
+            showLocalVault('setup', 'Existing browser data could not be migrated because it is not valid case data. The original data was left unchanged.');
+            return;
+          }
         }
         applyViewMode(state.viewMode, false);
+        updateStorageBadge();
+        showLocalVault(state.vaultMode);
       }
 
       function saveCases(silent) {
-        const ok1 = safeSetItem(STORAGE_KEY, JSON.stringify(state.cases));
-        const ok2 = safeSetItem(HISTORY_STORAGE_KEY, JSON.stringify(state.changeHistory));
-        state.storageAvailable = ok1 && ok2;
-        updateStorageBadge();
-        if (!state.storageAvailable && !silent) {
-          showToast('Browser storage is restricted in this frame. Use Sync & Backup to save your data.', 'warning');
+        if (state.vaultMode !== 'unlocked' || !state.localVaultKey) {
+          if (!silent) showToast('Unlock the local vault before saving case data.', 'warning');
+          return Promise.resolve(false);
         }
+        const payload = {
+          cases: clone(state.cases),
+          changeHistory: clone(state.changeHistory)
+        };
+        const salt = base64ToBytes(state.vaultEnvelope.salt);
+        state.saveQueue = state.saveQueue.then(async () => {
+          const envelope = await encryptLocalVaultPayload(payload, state.localVaultKey, salt);
+          if (!safeSetItem(LOCAL_VAULT_STORAGE_KEY, JSON.stringify(envelope))) {
+            throw new Error('Encrypted vault storage is unavailable or full.');
+          }
+          state.vaultEnvelope = envelope;
+          state.storageAvailable = true;
+          updateStorageBadge();
+          return true;
+        }).catch(err => {
+          state.storageAvailable = false;
+          updateStorageBadge();
+          if (!silent) {
+            showToast(`Could not save the encrypted local vault: ${err.message}`, 'warning');
+          }
+          return false;
+        });
+        return state.saveQueue;
       }
 
       function updateStorageBadge() {
         const el = document.getElementById('storage-status');
         if (el) {
           if (state.storageAvailable) {
-            el.textContent = `Saved locally (${state.cases.length} ${state.cases.length === 1 ? 'case' : 'cases'})`;
+            el.textContent = `Encrypted locally (${state.cases.length} ${state.cases.length === 1 ? 'case' : 'cases'})`;
           } else {
-            el.textContent = 'Session only (frame restricted)';
+            el.textContent = 'Session only (browser storage unavailable)';
           }
         }
         const banner = document.getElementById('storage-restricted-banner');
@@ -1535,7 +1849,7 @@
         }
         const classicFooter = document.getElementById('classic-footer-status');
         if (classicFooter) {
-          classicFooter.textContent = `STORAGE: ${state.storageAvailable ? 'LOCALSTORAGE' : 'SESSION-ONLY'} // CASES: ${String(state.cases.length).padStart(2, '0')} // APPLICANT LABEL SAVED // OTHER PII STRIPPED // NOT LEGAL ADVICE`;
+          classicFooter.textContent = `STORAGE: ${state.storageAvailable ? 'ENCRYPTED VAULT' : 'SESSION-ONLY'} // CASES: ${String(state.cases.length).padStart(2, '0')} // APPLICANT LABEL SAVED // OTHER PII STRIPPED // NOT LEGAL ADVICE`;
         }
       }
 
@@ -2288,8 +2602,33 @@
         });
       }
 
+      function getCaseGroups(cases) {
+        if (state.groupCasesBy === 'none') {
+          return [{ label: '', missing: false, cases }];
+        }
+        const groups = new Map();
+        cases.forEach(c => {
+          const rawLabel = state.groupCasesBy === 'applicant'
+            ? (c.applicantName || '').trim()
+            : (c.formType || '').trim();
+          const label = rawLabel || (state.groupCasesBy === 'applicant'
+            ? 'Applicant name not provided'
+            : 'Case type not provided');
+          const key = rawLabel
+            ? rawLabel.toLocaleLowerCase()
+            : `missing-${state.groupCasesBy}`;
+          if (!groups.has(key)) groups.set(key, { label, missing: !rawLabel, cases: [] });
+          groups.get(key).cases.push(c);
+        });
+        return Array.from(groups.values()).sort((a, b) => {
+          if (a.missing !== b.missing) return a.missing ? 1 : -1;
+          return a.label.localeCompare(b.label);
+        });
+      }
+
       function renderCasesView() {
         const filtered = getFilteredCases();
+        const groups = getCaseGroups(filtered);
         const label = document.getElementById('cases-count-label');
         if (label) label.textContent = `Showing ${filtered.length} of ${state.cases.length}`;
 
@@ -2316,7 +2655,7 @@
                   Load Sample Demo Data
                 </button>
               </div>
-              <p class="text-[11px] text-slate-500">Demo data uses fictional placeholders (<span class="font-mono">IOE0000000001</span>, <span class="font-mono">IOE0000000002</span>). All imported data stays strictly in your browser <code class="font-mono">localStorage</code>.</p>
+              <p class="text-[11px] text-slate-500">Demo data uses fictional placeholders (<span class="font-mono">IOE0000000001</span>, <span class="font-mono">IOE0000000002</span>). Imported data is encrypted in your local vault.</p>
             </div>
           `;
           tbodyEl.innerHTML = `
@@ -2334,12 +2673,17 @@
           }
           const emptyDemoBtn = document.getElementById('btn-empty-demo');
           if (emptyDemoBtn) {
-            emptyDemoBtn.addEventListener('click', () => {
+            emptyDemoBtn.addEventListener('click', async () => {
               state.cases = clone(DEMO_CASES);
               state.changeHistory = clone(DEMO_CHANGE_HISTORY);
-              saveCases(false);
+              const persisted = await saveCases(false);
               renderAll();
-              showToast('Loaded fictional sample demo cases (IOE0000000001 & IOE0000000002).', 'success');
+              showToast(
+                persisted
+                  ? 'Loaded fictional demo cases and saved them to the encrypted local vault.'
+                  : 'Loaded fictional demo cases in this tab only; browser storage is unavailable.',
+                persisted ? 'success' : 'warning'
+              );
             });
           }
           return;
@@ -2360,7 +2704,14 @@
           return;
         }
 
-        cardsEl.innerHTML = filtered.map(c => {
+        cardsEl.innerHTML = groups.map(group => {
+          const heading = state.groupCasesBy === 'none' ? '' : `
+            <div class="col-span-full flex flex-wrap items-center justify-between gap-2 pt-3 first:pt-0">
+              <h3 class="text-sm font-semibold text-slate-800">${esc(group.label)}</h3>
+              <span class="text-xs text-slate-500">${group.cases.length} ${group.cases.length === 1 ? 'case' : 'cases'}</span>
+            </div>
+          `;
+          const cards = group.cases.map(c => {
           const counts = getCaseCounts(c);
           const timeline = buildCaseTimeline(c);
           const latest = timeline[0];
@@ -2442,9 +2793,20 @@
               </div>
             </article>
           `;
+          }).join('');
+          return `${heading}${cards}`;
         }).join('');
 
-        tbodyEl.innerHTML = filtered.map(c => {
+        tbodyEl.innerHTML = groups.map(group => {
+          const heading = state.groupCasesBy === 'none' ? '' : `
+            <tr class="bg-slate-100">
+              <th colspan="6" class="px-4 py-2 text-left text-xs font-semibold text-slate-700">
+                ${esc(group.label)}
+                <span class="ml-2 font-normal text-slate-500">${group.cases.length} ${group.cases.length === 1 ? 'case' : 'cases'}</span>
+              </th>
+            </tr>
+          `;
+          const rows = group.cases.map(c => {
           const counts = getCaseCounts(c);
           const flags = c.flags || {};
           const clsBadge = getClassBadgeClasses(c);
@@ -2485,6 +2847,8 @@
               </td>
             </tr>
           `;
+          }).join('');
+          return `${heading}${rows}`;
         }).join('');
 
         // Attach click handlers (stop propagation on external links & Share Journey buttons)
@@ -2600,6 +2964,9 @@
           applicantNameEl.textContent = c.applicantName || '';
           applicantNameEl.classList.toggle('hidden', !c.applicantName);
         }
+        document.getElementById('btn-edit-applicant-label').textContent = c.applicantName
+          ? 'Edit applicant name'
+          : 'Add applicant name';
         document.getElementById('drawer-form-badge').textContent = c.formType;
         const classBadge = document.getElementById('drawer-class-badge');
         classBadge.textContent = c.classification || 'Active';
@@ -2910,6 +3277,7 @@
         document.getElementById('view-import').classList.toggle('hidden', tabName !== 'import');
         document.getElementById('filter-bar').classList.toggle('hidden', tabName === 'import' || tabName === 'history');
         document.getElementById('filter-source').classList.toggle('hidden', tabName !== 'activity');
+        document.getElementById('group-cases-control').classList.toggle('hidden', tabName !== 'cases');
         if (tabName === 'history') renderChangeHistory();
 
         if (window.lucide) lucide.createIcons();
@@ -3376,7 +3744,7 @@
         });
       }
 
-      function commitPendingImport() {
+      async function commitPendingImport() {
         if (!state.pendingImport || state.pendingImport.length === 0) return;
         let added = 0;
         let updated = 0;
@@ -3519,21 +3887,24 @@
           state.historyFilterClass = 'all';
         }
 
-        saveCases(false);
+        const persisted = await saveCases(false);
         state.pendingImport = null;
         document.getElementById('json-paste-input').value = '';
         const savedCount = added + updated;
         document.getElementById('import-preview-panel').innerHTML = `
           <div class="text-center text-emerald-700 space-y-2 py-6">
             <i data-lucide="check-circle-2" class="w-9 h-9 mx-auto text-emerald-600"></i>
-            <p class="text-sm font-semibold">${savedCount > 0 ? 'Saved to localStorage' : 'No changes to save'}</p>
+            <p class="text-sm font-semibold">${savedCount === 0 ? 'No changes to save' : (persisted ? 'Saved to encrypted local vault' : 'Imported in this tab only')}</p>
             <p class="text-xs text-slate-600">${added} added, ${updated} updated, ${unchanged} unchanged. Identical imports are omitted from Change History.</p>
           </div>
         `;
         renderAll();
         showToast(savedCount > 0
-          ? `Saved ${savedCount} case snapshot${savedCount === 1 ? '' : 's'} to localStorage; ${unchanged} unchanged.`
-          : 'No changes detected. Identical snapshot omitted from Change History.', 'success');
+          ? (persisted
+            ? `Saved ${savedCount} case snapshot${savedCount === 1 ? '' : 's'} to the encrypted local vault; ${unchanged} unchanged.`
+            : `Imported ${savedCount} case snapshot${savedCount === 1 ? '' : 's'} in this tab only; ${unchanged} unchanged.`)
+          : 'No changes detected. Identical snapshot omitted from Change History.',
+          savedCount > 0 && !persisted ? 'warning' : 'success');
       }
 
       // Base64 helpers for Web Crypto AES-GCM
@@ -3626,7 +3997,7 @@
         return parsed;
       }
 
-      function applyRestoredBackup(data) {
+      async function applyRestoredBackup(data) {
         if (!data || !Array.isArray(data.cases)) {
           throw new Error('Invalid backup format: expected a JSON backup containing a "cases" array.');
         }
@@ -3634,12 +4005,13 @@
         state.cases = stripPIIFromRecords(data.cases, strippedSet);
         state.changeHistory = Array.isArray(data.changeHistory) ? stripPIIFromRecords(data.changeHistory, strippedSet) : [];
         state.expandedHistoryIds.clear();
-        saveCases(false);
+        const persisted = await saveCases(false);
         renderAll();
         return {
           casesCount: state.cases.length,
           historyCount: state.changeHistory.length,
-          strippedCount: strippedSet.size
+          strippedCount: strippedSet.size,
+          persisted
         };
       }
 
@@ -3688,6 +4060,7 @@
 
       // ---------- Google Drive Status, Silent Check, Auto-Retrieve & Expiry Tracking ----------
       let gdriveExpiryTimer = null;
+      let driveVisibilityListenerAttached = false;
 
       function getDriveRemainingMinutes() {
         if (!state.gdriveAccessToken || !state.gdriveTokenExpiresAt) return 0;
@@ -3799,15 +4172,18 @@
       function startDriveExpiryMonitor() {
         if (gdriveExpiryTimer) clearInterval(gdriveExpiryTimer);
         gdriveExpiryTimer = setInterval(checkDriveTokenExpiry, 30000);
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
-            checkDriveTokenExpiry();
-          }
-        });
+        if (!driveVisibilityListenerAttached) {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              checkDriveTokenExpiry();
+            }
+          });
+          driveVisibilityListenerAttached = true;
+        }
       }
 
       // Smart non-destructive merge of remote backup into local state (never loses distinct receipts/history)
-      function mergeRestoredBackup(data) {
+      async function mergeRestoredBackup(data) {
         if (!data || !Array.isArray(data.cases)) {
           throw new Error('Invalid backup format: expected a JSON backup containing a "cases" array.');
         }
@@ -3850,7 +4226,7 @@
 
         state.cases = Array.from(caseMap.values()).sort((a, b) => getEpoch(b.updatedAtTimestamp) - getEpoch(a.updatedAtTimestamp));
         state.changeHistory = Array.from(histMap.values()).sort((a, b) => getEpoch(b.importedAt) - getEpoch(a.importedAt));
-        saveCases(false);
+        const persisted = await saveCases(false);
         renderAll();
 
         return {
@@ -3858,7 +4234,8 @@
           addedCases,
           updatedCases,
           addedHist,
-          strippedCount: strippedSet.size
+          strippedCount: strippedSet.size,
+          persisted
         };
       }
 
@@ -3973,6 +4350,24 @@
         }
       }
 
+      let googleIdentityServicesPromise = null;
+      function loadGoogleIdentityServices() {
+        if (window.google?.accounts?.oauth2) return Promise.resolve();
+        if (googleIdentityServicesPromise) return googleIdentityServicesPromise;
+        googleIdentityServicesPromise = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => {
+            googleIdentityServicesPromise = null;
+            reject(new Error('Google Identity Services could not be loaded. Check your connection or use Manual Backup.'));
+          };
+          document.head.appendChild(script);
+        });
+        return googleIdentityServicesPromise;
+      }
+
       function handleTokenResponse(resp, isSilent) {
         if (!resp || resp.error) {
           if (isSilent) {
@@ -4010,7 +4405,7 @@
         });
       }
 
-      function connectGoogleDrive() {
+      async function connectGoogleDrive() {
         const clientId = (document.getElementById('gdrive-client-id').value || state.gdriveClientId || '').trim();
         if (!clientId) {
           openSyncModal();
@@ -4020,6 +4415,13 @@
         state.gdriveClientId = clientId;
         if (state.storageAvailable) safeSetItem(GDRIVE_CLIENT_ID_KEY, clientId);
 
+        try {
+          await loadGoogleIdentityServices();
+        } catch (err) {
+          openSyncModal();
+          setInlineMsg('gdrive-message', err.message, 'error');
+          return;
+        }
         if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
           openSyncModal();
           setInlineMsg(
@@ -4041,19 +4443,23 @@
       }
 
       // Silent startup check (never shows popup; safe inside sandboxed Google Sites iframes)
-      function attemptSilentDriveCheck(retriesLeft) {
+      async function attemptSilentDriveCheck() {
+        if (state.vaultMode !== 'unlocked') return;
         if (!state.gdriveClientId) {
           state.gdriveStatus = 'unconfigured';
           updateSyncUI();
           return;
         }
+        try {
+          await loadGoogleIdentityServices();
+        } catch (err) {
+          state.gdriveStatus = 'expired';
+          updateSyncUI();
+          return;
+        }
         if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-          if (retriesLeft > 0) {
-            setTimeout(() => attemptSilentDriveCheck(retriesLeft - 1), 500);
-          } else {
-            state.gdriveStatus = 'expired';
-            updateSyncUI();
-          }
+          state.gdriveStatus = 'expired';
+          updateSyncUI();
           return;
         }
         try {
@@ -4176,7 +4582,7 @@
 
         try {
           const data = await parseBackupString(state.pendingEncryptedDrivePayload);
-          const result = mergeRestoredBackup(data);
+          const result = await mergeRestoredBackup(data);
           state.pendingEncryptedDrivePayload = null;
           state.gdriveLastSync = new Date().toISOString();
           if (state.storageAvailable) safeSetItem(GDRIVE_LAST_SYNC_KEY, state.gdriveLastSync);
@@ -4251,12 +4657,19 @@
 
           const data = await parseBackupString(rawText);
           state.pendingEncryptedDrivePayload = null;
-          const result = opts.merge
-            ? mergeRestoredBackup(data)
-            : (() => {
-                const r = applyRestoredBackup(data);
-                return { totalCases: r.casesCount, addedCases: r.casesCount, updatedCases: 0, addedHist: r.historyCount };
-              })();
+          let result;
+          if (opts.merge) {
+            result = await mergeRestoredBackup(data);
+          } else {
+            const restored = await applyRestoredBackup(data);
+            result = {
+              totalCases: restored.casesCount,
+              addedCases: restored.casesCount,
+              updatedCases: 0,
+              addedHist: restored.historyCount,
+              persisted: restored.persisted
+            };
+          }
 
           state.gdriveStatus = 'connected';
           state.gdriveLastSync = new Date().toISOString();
@@ -4949,6 +5362,26 @@
 
       // Bind Event Listeners
       function bindEvents() {
+        document.getElementById('local-vault-submit').addEventListener('click', submitLocalVault);
+        document.getElementById('local-vault-passphrase').addEventListener('keydown', e => {
+          if (e.key === 'Enter') submitLocalVault();
+        });
+        document.getElementById('local-vault-confirm').addEventListener('keydown', e => {
+          if (e.key === 'Enter') submitLocalVault();
+        });
+        document.getElementById('btn-local-vault-lock').addEventListener('click', lockLocalVault);
+        document.getElementById('btn-edit-applicant-label').addEventListener('click', async () => {
+          const receiptNumber = state.selectedReceipt;
+          const currentCase = state.cases.find(c => c.receiptNumber === receiptNumber);
+          if (!currentCase) return;
+          const applicantName = window.prompt('Enter the applicant name for this case. This label stays in your encrypted local vault and backups.', currentCase.applicantName || '');
+          if (applicantName === null) return;
+          currentCase.applicantName = applicantName.trim() || '';
+          await saveCases(false);
+          renderAll();
+          openDrawer(receiptNumber);
+        });
+
         // Tabs
         document.querySelectorAll('.tab-btn').forEach(btn => {
           btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
@@ -5029,9 +5462,10 @@
           try {
             const text = await file.text();
             const data = await parseBackupString(text);
-            const result = applyRestoredBackup(data);
-            setInlineMsg('backup-message', `Restored ${result.casesCount} cases and ${result.historyCount} Change History entries${result.strippedCount ? ` (${result.strippedCount} raw personal-name fields removed; applicant labels preserved)` : ' (applicant labels preserved)'}.`, 'success');
-            showToast('Backup restored successfully.', 'success');
+            const result = await applyRestoredBackup(data);
+            const savedNote = result.persisted ? '' : ' Browser storage is unavailable; restored data is only in this tab.';
+            setInlineMsg('backup-message', `Restored ${result.casesCount} cases and ${result.historyCount} Change History entries${result.strippedCount ? ` (${result.strippedCount} raw personal-name fields removed; applicant labels preserved)` : ' (applicant labels preserved)'}.${savedNote}`, result.persisted ? 'success' : 'warning');
+            showToast(result.persisted ? 'Backup restored to the encrypted local vault.' : 'Backup restored in this tab only.', result.persisted ? 'success' : 'warning');
           } catch (err) {
             setInlineMsg('backup-message', err.message || 'Could not restore backup file.', 'error');
           }
@@ -5067,6 +5501,11 @@
           state.filterStatus = e.target.value;
           renderCasesView();
           renderActivityFeed();
+          if (window.lucide) lucide.createIcons();
+        });
+        document.getElementById('group-cases-by').addEventListener('change', e => {
+          state.groupCasesBy = e.target.value;
+          renderCasesView();
           if (window.lucide) lucide.createIcons();
         });
         document.getElementById('filter-source').addEventListener('change', e => {
@@ -5187,17 +5626,22 @@
         const doReset = () => {
           openConfirm(
             'Clear All Local Data?',
-            'This will permanently remove all saved cases, demo records, and Change History entries from your browser localStorage.',
-            () => {
+            'This will permanently remove all saved cases, demo records, and Change History entries from your encrypted local vault.',
+            async () => {
               state.cases = clone(DEFAULT_CASES);
               state.changeHistory = clone(DEFAULT_CHANGE_HISTORY);
               state.expandedHistoryIds.clear();
               state.historyFilterReceipt = 'all';
               state.historyFilterClass = 'all';
-              saveCases(false);
+              const persisted = await saveCases(false);
               closeDrawer();
               renderAll();
-              showToast('Cleared all local cases and Change History.', 'success');
+              showToast(
+                persisted
+                  ? 'Cleared all local cases and Change History from the encrypted vault.'
+                  : 'Cleared local cases and Change History in this tab only; browser storage is unavailable.',
+                persisted ? 'success' : 'warning'
+              );
             }
           );
         };
@@ -5241,8 +5685,6 @@
       switchTab('cases');
       renderAll();
       updateDriveStatusBadge();
-      startDriveExpiryMonitor();
-      attemptSilentDriveCheck(6);
     })();
   </script>
 </body>
