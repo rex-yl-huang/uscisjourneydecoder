@@ -1420,6 +1420,18 @@
         return JSON.parse(JSON.stringify(obj));
       }
 
+      function stableStringify(value) {
+        if (Array.isArray(value)) {
+          return `[${value.map(stableStringify).join(',')}]`;
+        }
+        if (value && typeof value === 'object') {
+          return `{${Object.keys(value).sort().map(key =>
+            `${JSON.stringify(key)}:${stableStringify(value[key])}`
+          ).join(',')}}`;
+        }
+        return JSON.stringify(value);
+      }
+
       // Utility: safe localStorage probe & wrappers (fallback to memory in sandboxed iframes)
       function safeGetItem(key) {
         try {
@@ -1678,7 +1690,7 @@
           const ts = ev.createdAtTimestamp || ev.createdAt || ev.eventTimestamp || '';
           const meta = EVENT_CODES[ev.eventCode] || null;
           const source = ev.source || (meta ? meta.source : 'Unknown');
-          const meaning = ev.decodedMeaning || (meta ? meta.meaning : 'Unknown code — meaning not documented. Verify in myUSCIS.');
+          const meaning = ev.decodedMeaning || ev.meaning || (meta ? meta.meaning : 'Unknown event code — not in the built-in reference. Verify against the official notice.');
           items.push({
             kind: 'api',
             receiptNumber: caseObj.receiptNumber,
@@ -1691,6 +1703,7 @@
             source,
             meaning,
             note: ev.note || '',
+            rawFields: ev.rawFields || null,
             epoch: getEpoch(ts)
           });
         });
@@ -1797,12 +1810,28 @@
 
       // Normalize one USCIS API case object
       function normalizeCasePayload(rawObj) {
+        if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) {
+          throw new Error('Each case payload must be a JSON object.');
+        }
         const strippedSet = new Set();
         const safe = stripPII(rawObj, strippedSet);
 
         const receiptNumber = safe.receiptNumber || safe.receipt_number || '';
         if (!receiptNumber) {
           throw new Error('Missing required field: receiptNumber');
+        }
+        if (!Array.isArray(safe.events)) {
+          throw new Error('This is not a complete case snapshot: expected an "events" array. A case-status or jurisdiction response cannot replace a case snapshot.');
+        }
+
+        const arrayFields = ['notices', 'concurrentCases', 'documents', 'evidenceRequests', 'addendums', 'silentUpdates'];
+        arrayFields.forEach(field => {
+          if (safe[field] !== undefined && !Array.isArray(safe[field])) {
+            throw new Error(`Invalid case snapshot: "${field}" must be an array when provided.`);
+          }
+        });
+        if (safe.flags !== undefined && (!safe.flags || typeof safe.flags !== 'object' || Array.isArray(safe.flags))) {
+          throw new Error('Invalid case snapshot: "flags" must be an object when provided.');
         }
 
         const formType = safe.formType || safe.form_type || 'Unknown';
@@ -1840,8 +1869,10 @@
         });
 
         // Normalize events
-        const rawEvents = Array.isArray(safe.events) ? safe.events : [];
-        const events = rawEvents.map(ev => {
+        const events = safe.events.map((ev, index) => {
+          if (!ev || typeof ev !== 'object' || Array.isArray(ev)) {
+            throw new Error(`Invalid case snapshot: events[${index}] must be an object.`);
+          }
           const code = ev.eventCode || ev.code || 'UNKNOWN';
           const meta = EVENT_CODES[code];
           return {
@@ -1850,8 +1881,9 @@
             createdAtTimestamp: ev.createdAtTimestamp || ev.createdAt || '',
             eventTimestamp: ev.eventTimestamp || ev.updatedAtTimestamp || ev.updatedAt || '',
             source: ev.source || (meta ? meta.source : 'Unknown'),
-            decodedMeaning: ev.decodedMeaning || (meta ? meta.meaning : 'Unknown code — not in NIEM 5.0 reference.'),
-            note: ev.note || ''
+            decodedMeaning: ev.decodedMeaning || ev.meaning || (meta ? meta.meaning : 'Unknown event code — not in the built-in reference. Verify against the official notice.'),
+            note: ev.note || '',
+            rawFields: clone(ev)
           };
         });
 
@@ -1915,14 +1947,21 @@
             timestampDeltaMs: 0,
             oldTimestamp: null,
             newTimestamp: newCase.updatedAtTimestamp,
+            caseFieldChanges: [],
             flagChanges: [],
             addedEvents: newCase.events || [],
             removedEvents: [],
             modifiedEvents: [],
             addedNotices: newCase.notices || [],
+            removedNotices: [],
             addedDocs: newCase.documents || [],
+            removedDocs: [],
             addedRfes: newCase.evidenceRequests || [],
+            removedRfes: [],
             addedAddendums: newCase.addendums || [],
+            removedAddendums: [],
+            addedConcurrentCases: newCase.concurrentCases || [],
+            removedConcurrentCases: [],
             newSilentDetected: (newCase.silentUpdates || []).length > 0
           };
         }
@@ -1930,6 +1969,10 @@
         const oldEpoch = getEpoch(oldCase.updatedAtTimestamp);
         const newEpoch = getEpoch(newCase.updatedAtTimestamp);
         const timestampDeltaMs = newEpoch - oldEpoch;
+
+        const caseFieldChanges = ['formType', 'formName', 'submissionDate', 'submissionTimestamp']
+          .filter(key => stableStringify(oldCase[key]) !== stableStringify(newCase[key]))
+          .map(key => ({ key, oldVal: oldCase[key], newVal: newCase[key] }));
 
         // Flag changes
         const allFlagKeys = new Set([
@@ -1945,60 +1988,78 @@
           }
         });
 
-        // Event matching by eventId, fallback to eventCode + createdAtTimestamp
+        // Match event duplicates independently so repeated IDs do not collapse.
         const keyOf = ev => ev.eventId ? `id:${ev.eventId}` : `sig:${ev.eventCode}|${ev.createdAtTimestamp}`;
-        const oldMap = new Map();
-        (oldCase.events || []).forEach(ev => oldMap.set(keyOf(ev), ev));
-        const newMap = new Map();
-        (newCase.events || []).forEach(ev => newMap.set(keyOf(ev), ev));
-
+        const oldByKey = new Map();
+        (oldCase.events || []).forEach((ev, index) => {
+          const key = keyOf(ev);
+          if (!oldByKey.has(key)) oldByKey.set(key, []);
+          oldByKey.get(key).push(index);
+        });
+        const matchedOldIndexes = new Set();
         const addedEvents = [];
         const modifiedEvents = [];
-        const removedEvents = [];
-
-        newMap.forEach((ev, k) => {
-          if (!oldMap.has(k)) {
+        (newCase.events || []).forEach(ev => {
+          const candidates = oldByKey.get(keyOf(ev)) || [];
+          const oldIndex = candidates.find(index => !matchedOldIndexes.has(index));
+          if (oldIndex === undefined) {
             addedEvents.push(ev);
           } else {
-            const prev = oldMap.get(k);
-            if (prev.createdAtTimestamp !== ev.createdAtTimestamp || prev.eventTimestamp !== ev.eventTimestamp) {
-              modifiedEvents.push({ key: k, eventCode: ev.eventCode, prev, next: ev });
+            matchedOldIndexes.add(oldIndex);
+            const prev = oldCase.events[oldIndex];
+            const changedFields = Array.from(new Set([...Object.keys(prev), ...Object.keys(ev)]))
+              .filter(key => stableStringify(prev[key]) !== stableStringify(ev[key]));
+            if (changedFields.length > 0) {
+              modifiedEvents.push({ key: keyOf(ev), eventCode: ev.eventCode, changedFields, prev, next: ev });
             }
           }
         });
-        oldMap.forEach((ev, k) => {
-          if (!newMap.has(k)) {
-            removedEvents.push(ev);
-          }
-        });
+        const removedEvents = (oldCase.events || []).filter((_, index) => !matchedOldIndexes.has(index));
 
-        // Array diffs (notices, docs, evidenceRequests, addendums)
+        // Compare unordered API collections without depending on object key order.
         const diffArray = (arrOld, arrNew) => {
-          const oldSet = new Set((arrOld || []).map(x => JSON.stringify(x)));
-          return (arrNew || []).filter(x => !oldSet.has(JSON.stringify(x)));
+          const oldIndexesByValue = new Map();
+          (arrOld || []).forEach((item, index) => {
+            const key = stableStringify(item);
+            if (!oldIndexesByValue.has(key)) oldIndexesByValue.set(key, []);
+            oldIndexesByValue.get(key).push(index);
+          });
+          const matchedIndexes = new Set();
+          const added = [];
+          (arrNew || []).forEach(item => {
+            const candidates = oldIndexesByValue.get(stableStringify(item)) || [];
+            const oldIndex = candidates.find(index => !matchedIndexes.has(index));
+            if (oldIndex === undefined) added.push(item);
+            else matchedIndexes.add(oldIndex);
+          });
+          const removed = (arrOld || []).filter((_, index) => !matchedIndexes.has(index));
+          return { added, removed };
         };
 
-        const addedNotices = diffArray(oldCase.notices, newCase.notices);
-        const addedDocs = diffArray(oldCase.documents, newCase.documents);
-        const addedRfes = diffArray(oldCase.evidenceRequests, newCase.evidenceRequests);
-        const addedAddendums = diffArray(oldCase.addendums, newCase.addendums);
+        const noticesDiff = diffArray(oldCase.notices, newCase.notices);
+        const docsDiff = diffArray(oldCase.documents, newCase.documents);
+        const rfesDiff = diffArray(oldCase.evidenceRequests, newCase.evidenceRequests);
+        const addendumsDiff = diffArray(oldCase.addendums, newCase.addendums);
+        const concurrentCasesDiff = diffArray(oldCase.concurrentCases, newCase.concurrentCases);
 
         const hasStructuralChange =
+          caseFieldChanges.length > 0 ||
           flagChanges.length > 0 ||
           addedEvents.length > 0 ||
           modifiedEvents.length > 0 ||
           removedEvents.length > 0 ||
-          addedNotices.length > 0 ||
-          addedDocs.length > 0 ||
-          addedRfes.length > 0 ||
-          addedAddendums.length > 0;
+          noticesDiff.added.length > 0 || noticesDiff.removed.length > 0 ||
+          docsDiff.added.length > 0 || docsDiff.removed.length > 0 ||
+          rfesDiff.added.length > 0 || rfesDiff.removed.length > 0 ||
+          addendumsDiff.added.length > 0 || addendumsDiff.removed.length > 0 ||
+          concurrentCasesDiff.added.length > 0 || concurrentCasesDiff.removed.length > 0;
 
         let classification = 'No Change';
         let classificationCategory = 'none';
         let newSilentDetected = false;
 
         if (hasStructuralChange) {
-          classification = 'Event / Notice / Flag Update';
+          classification = 'Case Data Update';
           classificationCategory = 'event';
           if (timestampDeltaMs > 0) {
             const matchesNewEv = addedEvents.some(e => Math.abs(getEpoch(e.createdAtTimestamp) - newEpoch) <= 2000);
@@ -2017,14 +2078,21 @@
           timestampDeltaMs,
           oldTimestamp: oldCase.updatedAtTimestamp,
           newTimestamp: newCase.updatedAtTimestamp,
+          caseFieldChanges,
           flagChanges,
           addedEvents,
           removedEvents,
           modifiedEvents,
-          addedNotices,
-          addedDocs,
-          addedRfes,
-          addedAddendums,
+          addedNotices: noticesDiff.added,
+          removedNotices: noticesDiff.removed,
+          addedDocs: docsDiff.added,
+          removedDocs: docsDiff.removed,
+          addedRfes: rfesDiff.added,
+          removedRfes: rfesDiff.removed,
+          addedAddendums: addendumsDiff.added,
+          removedAddendums: addendumsDiff.removed,
+          addedConcurrentCases: concurrentCasesDiff.added,
+          removedConcurrentCases: concurrentCasesDiff.removed,
           newSilentDetected
         };
       }
@@ -2543,19 +2611,6 @@
           noticesHtml = `<p class="text-xs text-slate-500 italic">No notices listed in this snapshot (<code class="font-mono">notices: []</code>).</p>`;
         }
 
-        // Empty array summary badges
-        const arrayStatus = [
-          { label: 'concurrentCases', count: (c.concurrentCases || []).length },
-          { label: 'documents', count: (c.documents || []).length },
-          { label: 'evidenceRequests', count: (c.evidenceRequests || []).length },
-          { label: 'addendums', count: (c.addendums || []).length }
-        ].map(a => `
-          <div class="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs">
-            <span class="font-mono text-slate-600">${esc(a.label)}</span>
-            <span class="font-semibold ${a.count > 0 ? 'text-blue-700' : 'text-slate-400'}">${a.count === 0 ? '[] (0)' : a.count}</span>
-          </div>
-        `).join('');
-
         // Latest-first Event Timeline HTML with human-readable elapsed time gap between adjacent events
         const timelineHtml = timeline.map((ev, idx) => {
           const isSilent = ev.kind === 'silent';
@@ -2579,6 +2634,12 @@
                 </div>
                 <p class="text-xs text-slate-700 leading-relaxed">${esc(ev.meaning)}</p>
                 ${ev.note ? `<p class="timeline-event-note text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-md px-2.5 py-1.5">${esc(ev.note)}</p>` : ''}
+                ${!isSilent && ev.rawFields ? `
+                  <details class="rounded-md border border-slate-200 bg-white px-2.5 py-1.5">
+                    <summary class="cursor-pointer text-[11px] font-medium text-slate-600">Sanitized raw event fields</summary>
+                    <pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-600">${esc(JSON.stringify(ev.rawFields, null, 2))}</pre>
+                  </details>
+                ` : ''}
                 <div class="grid grid-cols-1 gap-0.5 pt-1 text-[11px] font-mono text-slate-500">
                   ${isSilent
                     ? `<div>updatedAtTimestamp: ${esc(ev.timestamp)}</div>`
@@ -2693,9 +2754,14 @@
 
           <!-- Notices & Arrays -->
           <section class="space-y-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Notices &amp; Documents</h3>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Notices &amp; Supporting Records</h3>
             <div class="space-y-2">${noticesHtml}</div>
-            <div class="grid grid-cols-2 gap-2 pt-1">${arrayStatus}</div>
+            <div class="space-y-2 pt-1">
+              ${renderPayloadCollection('Documents', c.documents)}
+              ${renderPayloadCollection('Evidence Requests / RFEs', c.evidenceRequests)}
+              ${renderPayloadCollection('Addendums', c.addendums)}
+              ${renderPayloadCollection('Concurrent Cases', c.concurrentCases)}
+            </div>
           </section>
 
           <!-- Key Flags Grid -->
@@ -2841,6 +2907,14 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
+                    ${diff.caseFieldChanges.length > 0 ? `
+                      <tr>
+                        <td class="px-3 py-2 font-medium text-slate-700">Case fields</td>
+                        <td class="px-3 py-2 text-slate-600">
+                          ${diff.caseFieldChanges.map(change => `<div><span class="font-mono">${esc(change.key)}</span>: ${esc(formatPayloadValue(change.oldVal))} → ${esc(formatPayloadValue(change.newVal))}</div>`).join('')}
+                        </td>
+                      </tr>
+                    ` : ''}
                     <tr>
                       <td class="px-3 py-2 font-medium text-slate-700">updatedAtTimestamp</td>
                       <td class="px-3 py-2 font-mono text-[11px] text-slate-600">
@@ -2867,9 +2941,9 @@
                       </td>
                     </tr>
                     <tr>
-                      <td class="px-3 py-2 font-medium text-slate-700">Notices / Docs / RFEs</td>
+                      <td class="px-3 py-2 font-medium text-slate-700">Notices / Docs / RFEs / Addendums</td>
                       <td class="px-3 py-2 text-slate-600">
-                        +${diff.addedNotices.length} notice(s) · +${diff.addedDocs.length} doc(s) · +${diff.addedRfes.length} RFE(s) · +${diff.addedAddendums.length} addendum(s)
+                        Notices +${diff.addedNotices.length} / -${diff.removedNotices.length} · Docs +${diff.addedDocs.length} / -${diff.removedDocs.length} · RFEs +${diff.addedRfes.length} / -${diff.removedRfes.length} · Addendums +${diff.addedAddendums.length} / -${diff.removedAddendums.length} · Concurrent cases +${diff.addedConcurrentCases.length} / -${diff.removedConcurrentCases.length}
                       </td>
                     </tr>
                   </tbody>
@@ -2920,6 +2994,63 @@
         if (cat === 'silent') return 'bg-amber-50 text-amber-800 border-amber-200';
         if (cat === 'initial') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         return 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+
+      function summarizePayloadRecord(record, index) {
+        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+          return `Record ${index + 1}: ${String(record)}`;
+        }
+        const preferredKeys = ['actionType', 'documentType', 'type', 'title', 'name', 'letterId', 'documentId', 'id', 'status', 'generationDate'];
+        const parts = preferredKeys
+          .filter(key => record[key] !== undefined && record[key] !== null && typeof record[key] !== 'object')
+          .slice(0, 2)
+          .map(key => `${key}: ${record[key]}`);
+        return parts.length > 0 ? parts.join(' · ') : `Record ${index + 1}`;
+      }
+
+      function formatPayloadValue(value) {
+        if (value === undefined) return '—';
+        if (value === null) return 'null';
+        return typeof value === 'object' ? JSON.stringify(value) : String(value);
+      }
+
+      function renderPayloadCollection(label, records) {
+        const items = Array.isArray(records) ? records : [];
+        const body = items.length > 0
+          ? items.map((record, index) => `
+              <details class="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+                <summary class="cursor-pointer font-medium text-slate-700">${esc(summarizePayloadRecord(record, index))}</summary>
+                <pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-600">${esc(JSON.stringify(record, null, 2))}</pre>
+              </details>
+            `).join('')
+          : '<p class="text-xs text-slate-500 italic">No records in this snapshot.</p>';
+        return `
+          <details class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+            <summary class="cursor-pointer text-xs font-semibold text-slate-700">${esc(label)} (${items.length})</summary>
+            <div class="mt-2 space-y-2">${body}</div>
+          </details>
+        `;
+      }
+
+      function renderHistoryArrayChanges(label, added, removed) {
+        const additions = Array.isArray(added) ? added : [];
+        const removals = Array.isArray(removed) ? removed : [];
+        if (additions.length + removals.length === 0) return '';
+        const renderItems = (items, action, colorClass) => items.map((item, index) => `
+          <details class="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+            <summary class="cursor-pointer ${colorClass}">${action} ${esc(summarizePayloadRecord(item, index))}</summary>
+            <pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-600">${esc(JSON.stringify(item, null, 2))}</pre>
+          </details>
+        `).join('');
+        return `
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">${esc(label)} (+${additions.length} / -${removals.length})</div>
+            <div class="space-y-1">
+              ${renderItems(additions, 'Added:', 'text-emerald-700')}
+              ${renderItems(removals, 'Removed:', 'text-rose-700')}
+            </div>
+          </div>
+        `;
       }
 
       function isTrueChangeHistoryEntry(entry) {
@@ -2977,11 +3108,18 @@
           const addedCount = (h.addedEvents || []).length;
           const modCount = (h.modifiedEvents || []).length;
           const remCount = (h.removedEvents || []).length;
+          const caseFieldChangeCount = (h.caseFieldChanges || []).length;
           const flagCount = (h.flagChanges || []).length;
           const noticeCount = (h.addedNotices || []).length;
+          const removedNoticeCount = (h.removedNotices || []).length;
           const docCount = (h.addedDocs || []).length;
+          const removedDocCount = (h.removedDocs || []).length;
           const rfeCount = (h.addedRfes || []).length;
+          const removedRfeCount = (h.removedRfes || []).length;
           const addCount = (h.addedAddendums || []).length;
+          const removedAddCount = (h.removedAddendums || []).length;
+          const addedConcurrentCount = (h.addedConcurrentCases || []).length;
+          const removedConcurrentCount = (h.removedConcurrentCases || []).length;
 
           const quickSummaryParts = [];
           if (h.isNewCase) {
@@ -2991,9 +3129,16 @@
             if (h.timestampDeltaMs) {
               quickSummaryParts.push(`Δ ${h.timestampDeltaMs > 0 ? '+' : '-'}${formatDuration(h.timestampDeltaMs)}`);
             }
+            if (caseFieldChangeCount > 0) quickSummaryParts.push(`${caseFieldChangeCount} case field${caseFieldChangeCount === 1 ? '' : 's'} changed`);
             if (addedCount > 0) quickSummaryParts.push(`+${addedCount} event${addedCount === 1 ? '' : 's'}`);
+            if (modCount > 0) quickSummaryParts.push(`${modCount} event${modCount === 1 ? '' : 's'} modified`);
+            if (remCount > 0) quickSummaryParts.push(`-${remCount} event${remCount === 1 ? '' : 's'}`);
             if (flagCount > 0) quickSummaryParts.push(`${flagCount} flag${flagCount === 1 ? '' : 's'} changed`);
-            if (noticeCount > 0) quickSummaryParts.push(`+${noticeCount} notice${noticeCount === 1 ? '' : 's'}`);
+            if (noticeCount + removedNoticeCount > 0) quickSummaryParts.push(`notices +${noticeCount}/-${removedNoticeCount}`);
+            if (docCount + removedDocCount > 0) quickSummaryParts.push(`documents +${docCount}/-${removedDocCount}`);
+            if (rfeCount + removedRfeCount > 0) quickSummaryParts.push(`RFEs +${rfeCount}/-${removedRfeCount}`);
+            if (addCount + removedAddCount > 0) quickSummaryParts.push(`addendums +${addCount}/-${removedAddCount}`);
+            if (addedConcurrentCount + removedConcurrentCount > 0) quickSummaryParts.push(`concurrent cases +${addedConcurrentCount}/-${removedConcurrentCount}`);
             if (h.hasSilentUpdateMarker) quickSummaryParts.push('SILENT UPDATE');
             if (quickSummaryParts.length === 0) quickSummaryParts.push('No differences detected');
           }
@@ -3021,6 +3166,23 @@
                 <div class="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 flex items-start gap-2 text-amber-900">
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 border border-amber-300 shrink-0">SILENT UPDATE</span>
                   <span class="leading-relaxed">${esc(h.silentUpdateNote || 'Synthetic record-touch timestamp (not NIEM 5.0): updatedAtTimestamp differed from logged event creation timestamps.')}</span>
+                </div>
+              ` : ''}
+
+              <!-- Case Field Changes -->
+              ${(h.caseFieldChanges || []).length > 0 ? `
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Case Field Changes</div>
+                  <div class="space-y-1">
+                    ${h.caseFieldChanges.map(change => `
+                      <div class="flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-md border border-indigo-200 bg-indigo-50/60 text-[11px]">
+                        <span class="font-mono font-semibold text-slate-700">${esc(change.key)}</span>
+                        <span class="text-slate-500 line-through">${esc(formatPayloadValue(change.oldVal))}</span>
+                        <span>→</span>
+                        <span class="font-semibold text-indigo-800">${esc(formatPayloadValue(change.newVal))}</span>
+                      </div>
+                    `).join('')}
+                  </div>
                 </div>
               ` : ''}
 
@@ -3058,7 +3220,7 @@
                     `).join('')}
                     ${(h.modifiedEvents || []).map(ev => `
                       <div class="px-2.5 py-1.5 rounded-md border border-amber-200 bg-amber-50/40 text-[11px] text-amber-900">
-                        Modified timestamp on <strong>${esc(ev.eventCode)}</strong>
+                        Modified <strong>${esc(ev.eventCode)}</strong>: ${(ev.changedFields || []).map(field => `${esc(field)} (${esc(formatPayloadValue(ev.prev && ev.prev[field]))} → ${esc(formatPayloadValue(ev.next && ev.next[field]))})`).join(', ')}
                       </div>
                     `).join('')}
                     ${(h.removedEvents || []).map(ev => `
@@ -3070,15 +3232,16 @@
                 </div>
               ` : ''}
 
-              <!-- Notices / Docs / RFEs / Addendums -->
-              ${(noticeCount + docCount + rfeCount + addCount > 0) ? `
+              <!-- Notices / Docs / RFEs / Addendums / Concurrent Cases -->
+              ${(noticeCount + removedNoticeCount + docCount + removedDocCount + rfeCount + removedRfeCount + addCount + removedAddCount + addedConcurrentCount + removedConcurrentCount > 0) ? `
                 <div class="space-y-1.5">
-                  <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Notices &amp; Documents</div>
-                  <div class="flex flex-wrap gap-2 text-[11px]">
-                    ${(h.addedNotices || []).map(n => `<span class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-800">Notice: <strong>${esc(n.actionType || 'Notice')}</strong> ${n.letterId ? `(${esc(n.letterId)})` : ''}</span>`).join('')}
-                    ${docCount > 0 ? `<span class="px-2 py-1 rounded-md border border-slate-200 bg-slate-100 text-slate-700">+${docCount} document${docCount === 1 ? '' : 's'}</span>` : ''}
-                    ${rfeCount > 0 ? `<span class="px-2 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700">+${rfeCount} RFE${rfeCount === 1 ? '' : 's'}</span>` : ''}
-                    ${addCount > 0 ? `<span class="px-2 py-1 rounded-md border border-slate-200 bg-slate-100 text-slate-700">+${addCount} addendum${addCount === 1 ? '' : 's'}</span>` : ''}
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Supporting Record Changes</div>
+                  <div class="space-y-2">
+                    ${renderHistoryArrayChanges('Notices', h.addedNotices, h.removedNotices)}
+                    ${renderHistoryArrayChanges('Documents', h.addedDocs, h.removedDocs)}
+                    ${renderHistoryArrayChanges('Evidence Requests / RFEs', h.addedRfes, h.removedRfes)}
+                    ${renderHistoryArrayChanges('Addendums', h.addedAddendums, h.removedAddendums)}
+                    ${renderHistoryArrayChanges('Concurrent Cases', h.addedConcurrentCases, h.removedConcurrentCases)}
                   </div>
                 </div>
               ` : ''}
@@ -3150,6 +3313,7 @@
               oldUpdatedAt: null,
               newUpdatedAt: normalized.updatedAtTimestamp || null,
               timestampDeltaMs: 0,
+              caseFieldChanges: [],
               flagChanges: [],
               addedEvents: (normalized.events || []).map(ev => ({
                 eventCode: ev.eventCode,
@@ -3162,9 +3326,15 @@
               hasSilentUpdateMarker: Boolean(firstSilent),
               silentUpdateNote: firstSilent ? firstSilent.note : '',
               addedNotices: normalized.notices || [],
+              removedNotices: [],
               addedDocs: normalized.documents || [],
+              removedDocs: [],
               addedRfes: normalized.evidenceRequests || [],
+              removedRfes: [],
               addedAddendums: normalized.addendums || [],
+              removedAddendums: [],
+              addedConcurrentCases: normalized.concurrentCases || [],
+              removedConcurrentCases: [],
               totalEventsAfter: counts.totalCount,
               apiEventsAfter: counts.apiCount,
               silentEventsAfter: counts.silentCount
@@ -3216,6 +3386,7 @@
               oldUpdatedAt: diff.oldTimestamp,
               newUpdatedAt: diff.newTimestamp,
               timestampDeltaMs: diff.timestampDeltaMs,
+              caseFieldChanges: diff.caseFieldChanges || [],
               flagChanges: diff.flagChanges || [],
               addedEvents: (diff.addedEvents || []).map(ev => ({
                 eventCode: ev.eventCode,
@@ -3230,9 +3401,15 @@
                 ? newestSilent.note
                 : (diff.newSilentDetected ? 'updatedAtTimestamp changed without a matching event creation timestamp.' : ''),
               addedNotices: diff.addedNotices || [],
+              removedNotices: diff.removedNotices || [],
               addedDocs: diff.addedDocs || [],
+              removedDocs: diff.removedDocs || [],
               addedRfes: diff.addedRfes || [],
+              removedRfes: diff.removedRfes || [],
               addedAddendums: diff.addedAddendums || [],
+              removedAddendums: diff.removedAddendums || [],
+              addedConcurrentCases: diff.addedConcurrentCases || [],
+              removedConcurrentCases: diff.removedConcurrentCases || [],
               totalEventsAfter: counts.totalCount,
               apiEventsAfter: counts.apiCount,
               silentEventsAfter: counts.silentCount
