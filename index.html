@@ -427,7 +427,7 @@
         <strong class="font-semibold text-slate-800">Informational only — not legal advice.</strong>
         Internal API codes and silent timestamp touches do not guarantee approvals, denials, or timelines. Official notices in
         <span class="font-medium text-slate-800">myUSCIS</span> and <span class="font-medium text-slate-800">Case Status Online</span>
-        are the authoritative source. Applicant and representative names are automatically omitted before local storage.
+        are the authoritative source. Applicant names are saved only as case labels; other personal-name fields are stripped before storage.
       </p>
     </div>
 
@@ -522,7 +522,7 @@
             <i data-lucide="database" class="w-3.5 h-3.5 text-slate-400"></i>
             <span id="storage-status">Saved locally</span>
           </span>
-          <button id="btn-export-json" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600 transition" title="Export sanitized cases as JSON">
+          <button id="btn-export-json" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 hover:bg-slate-50 text-slate-600 transition" title="Export case data, including applicant labels">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             Export
           </button>
@@ -537,7 +537,7 @@
       <div id="filter-bar" class="px-4 sm:px-5 py-3.5 bg-slate-50/70 border-b border-slate-200 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="search-input" type="text" placeholder="Search receipt number, form type, or status..." class="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-300 focus:border-slate-400 transition" />
+          <input id="search-input" type="text" placeholder="Search applicant, receipt number, form type, or status..." class="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-300 focus:border-slate-400 transition" />
           <button id="btn-clear-search" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Clear search">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
@@ -695,7 +695,7 @@
                   <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-900 text-white text-[10px]">3</span>
                   Paste or Upload Below
                 </div>
-                <p class="text-slate-500 leading-snug">Copy the JSON from that tab, paste (<kbd class="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px]">Ctrl/Cmd+V</kbd>) or upload below to automatically strip PII, diff, and log to Change History.</p>
+                <p class="text-slate-500 leading-snug">Copy the JSON from that tab, paste (<kbd class="px-1 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px]">Ctrl/Cmd+V</kbd>) or upload below to retain the applicant name as a case label, strip other PII, diff, and log to Change History.</p>
               </div>
             </div>
           </div>
@@ -773,7 +773,7 @@
               <div class="text-center text-slate-400 space-y-2">
                 <i data-lucide="git-compare" class="w-8 h-8 mx-auto text-slate-300"></i>
                 <p class="text-sm font-medium text-slate-600">No payload loaded yet</p>
-                <p class="text-xs text-slate-500 max-w-xs mx-auto">Paste or upload a USCIS case JSON on the left to automatically strip PII names, decode event codes, and diff against any stored snapshot with the same receipt number.</p>
+                <p class="text-xs text-slate-500 max-w-xs mx-auto">Paste or upload USCIS case JSON to retain the applicant name as a case label, strip other PII, decode event codes, and compare against the saved snapshot.</p>
               </div>
             </div>
           </div>
@@ -789,7 +789,7 @@
       <p class="text-slate-400">Stored strictly in browser <code class="font-mono">localStorage</code></p>
     </div>
     <div id="classic-footer-bar" class="hidden text-center text-[11px] tracking-wide text-[#d4d4d4]">
-      <span id="classic-footer-status">STORAGE: LOCALSTORAGE // PII STRIP: ACTIVE // NOT LEGAL ADVICE</span>
+      <span id="classic-footer-status">STORAGE: LOCALSTORAGE // APPLICANT LABEL SAVED // OTHER PII STRIPPED // NOT LEGAL ADVICE</span>
     </div>
   </footer>
 
@@ -807,6 +807,7 @@
               <span id="drawer-class-badge" class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">Silent Update</span>
               <span id="drawer-days-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">In Progress</span>
             </div>
+            <p id="drawer-applicant-name" class="hidden text-sm font-medium text-slate-700 mt-1"></p>
             <p id="drawer-subtitle" class="text-xs text-slate-500 mt-1 truncate">Form Name</p>
           </div>
           <button id="btn-close-drawer" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0" aria-label="Close case details">
@@ -854,7 +855,7 @@
             <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500">Web Crypto API</span>
           </div>
           <input id="sync-passphrase" type="password" autocomplete="off" placeholder="Leave blank for plain JSON, or enter a passphrase to encrypt backups" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-300" />
-          <p class="text-[11px] text-slate-500 leading-snug">Encryption runs strictly in your browser using PBKDF2 + AES-GCM before data leaves your device. Keep your passphrase safe—it cannot be recovered.</p>
+          <p class="text-[11px] text-slate-500 leading-snug">Backups include applicant name labels. Encryption runs strictly in your browser using PBKDF2 + AES-GCM before data leaves your device. Keep your passphrase safe—it cannot be recovered.</p>
         </div>
 
         <!-- Option A: Private Google Drive Sync -->
@@ -921,7 +922,7 @@
         <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
           <div>
             <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700">Option B — Zero-Setup Manual Backup File</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Works everywhere, including sandboxed Google Sites iframes. Save the backup JSON to a private Google Drive, iCloud Drive, or OneDrive folder to move data between devices.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Works everywhere, including sandboxed Google Sites iframes. Backup JSON includes applicant name labels; save it to a private folder. Encrypt it above before downloading if desired.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="btn-backup-export" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
@@ -1001,6 +1002,14 @@
 
               <label class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer">
                 <div>
+                  <span class="block text-xs font-semibold text-slate-800">Mask Applicant Name</span>
+                  <span class="block text-[11px] text-slate-500">Names are hidden in exported images by default</span>
+                </div>
+                <input id="share-toggle-mask-name" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400" />
+              </label>
+
+              <label class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer">
+                <div>
                   <span class="block text-xs font-semibold text-slate-800">Include Silent Updates</span>
                   <span class="block text-[11px] text-slate-500">Shows synthetic record-touch entries</span>
                 </div>
@@ -1062,7 +1071,7 @@
       const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
       const TZ_PST = 'America/Los_Angeles';
 
-      // PII keys stripped recursively from any pasted/uploaded JSON
+      // PII keys stripped recursively; normalized applicant labels are stored separately.
       const PII_KEYS = new Set([
         'applicantname',
         'representativename',
@@ -1174,6 +1183,7 @@
       const DEMO_CASES = [
         {
           receiptNumber: 'IOE0000000001',
+          applicantName: 'Demo Applicant One',
           formType: 'I-131',
           formName: 'Application for Travel Documents, Parole Documents, and Arrival/Departure Records (Demo)',
           submissionDate: '2026-01-15',
@@ -1239,6 +1249,7 @@
         },
         {
           receiptNumber: 'IOE0000000002',
+          applicantName: 'Demo Applicant Two',
           formType: 'I-765',
           formName: 'Application for Employment Authorization (Demo)',
           submissionDate: '2026-01-15',
@@ -1399,6 +1410,7 @@
         shareRatio: '4:5',
         shareTheme: 'light',
         shareMask: true,
+        shareMaskName: true,
         shareIncludeSilent: true,
         viewMode: 'modern'
       };
@@ -1523,7 +1535,7 @@
         }
         const classicFooter = document.getElementById('classic-footer-status');
         if (classicFooter) {
-          classicFooter.textContent = `STORAGE: ${state.storageAvailable ? 'LOCALSTORAGE' : 'SESSION-ONLY'} // CASES: ${String(state.cases.length).padStart(2, '0')} // PII STRIP: ACTIVE // NOT LEGAL ADVICE`;
+          classicFooter.textContent = `STORAGE: ${state.storageAvailable ? 'LOCALSTORAGE' : 'SESSION-ONLY'} // CASES: ${String(state.cases.length).padStart(2, '0')} // APPLICANT LABEL SAVED // OTHER PII STRIPPED // NOT LEGAL ADVICE`;
         }
       }
 
@@ -1694,6 +1706,7 @@
           items.push({
             kind: 'api',
             receiptNumber: caseObj.receiptNumber,
+            applicantName: caseObj.applicantName || '',
             formType: caseObj.formType,
             eventId: ev.eventId || '',
             code: ev.eventCode || 'UNKNOWN',
@@ -1712,6 +1725,7 @@
           items.push({
             kind: 'silent',
             receiptNumber: caseObj.receiptNumber,
+            applicantName: caseObj.applicantName || '',
             formType: caseObj.formType,
             eventId: su.id || `silent-${su.timestamp}`,
             code: 'SILENT UPDATE',
@@ -1769,7 +1783,7 @@
         return 'bg-slate-100 text-slate-700 border-slate-200';
       }
 
-      // Recursive PII stripper
+      // Recursive PII stripper for imported payload fields.
       function stripPII(obj, strippedSet) {
         if (Array.isArray(obj)) {
           return obj.map(item => stripPII(item, strippedSet));
@@ -1787,6 +1801,56 @@
           return out;
         }
         return obj;
+      }
+
+      function stripPIIFromRecords(records, strippedSet) {
+        if (!Array.isArray(records)) return stripPII(records, strippedSet);
+        return records.map(record => {
+          const applicantName = record && typeof record.applicantName === 'string'
+            ? record.applicantName
+            : '';
+          const cleanRecord = stripPII(record, strippedSet);
+          if (applicantName) cleanRecord.applicantName = applicantName;
+          return cleanRecord;
+        });
+      }
+
+      function getApplicantName(value) {
+        if (typeof value === 'string') return value.trim();
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+
+        const fullName = value.fullName || value.full_name || value.applicantName || value.applicant_name;
+        if (typeof fullName === 'string' && fullName.trim()) return fullName.trim();
+        if (fullName && typeof fullName === 'object') {
+          const nestedName = getApplicantName(fullName);
+          if (nestedName) return nestedName;
+        }
+        const named = value.name;
+        if (typeof named === 'string' && named.trim()) return named.trim();
+        if (named && typeof named === 'object') {
+          const nestedName = getApplicantName(named);
+          if (nestedName) return nestedName;
+        }
+        return [
+          value.givenName || value.given_name || value.firstName || value.first_name,
+          value.middleName || value.middle_name,
+          value.familyName || value.family_name || value.lastName || value.last_name
+        ].filter(part => typeof part === 'string' && part.trim()).map(part => part.trim()).join(' ');
+      }
+
+      function extractApplicantName(rawCase) {
+        const directName = getApplicantName(rawCase.applicantName || rawCase.applicant_name);
+        if (directName) return directName;
+        const applicant = rawCase.applicant || rawCase.applicantInfo || rawCase.applicant_info || rawCase.applicantDetails || rawCase.applicant_details;
+        const nestedName = getApplicantName(applicant);
+        if (nestedName) return nestedName;
+        const fullName = rawCase.fullName || rawCase.full_name;
+        if (fullName) return getApplicantName(fullName);
+        return getApplicantName({
+          givenName: rawCase.givenName || rawCase.given_name || rawCase.firstName || rawCase.first_name,
+          middleName: rawCase.middleName || rawCase.middle_name,
+          familyName: rawCase.familyName || rawCase.family_name || rawCase.lastName || rawCase.last_name
+        });
       }
 
       // Parse pasted JSON (handles markdown fences & wrappers)
@@ -1813,6 +1877,7 @@
         if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) {
           throw new Error('Each case payload must be a JSON object.');
         }
+        const applicantName = extractApplicantName(rawObj);
         const strippedSet = new Set();
         const safe = stripPII(rawObj, strippedSet);
 
@@ -1911,6 +1976,7 @@
 
         const normalized = {
           receiptNumber: String(receiptNumber).trim(),
+          applicantName,
           formType: String(formType),
           formName: String(formName),
           submissionDate,
@@ -1970,7 +2036,7 @@
         const newEpoch = getEpoch(newCase.updatedAtTimestamp);
         const timestampDeltaMs = newEpoch - oldEpoch;
 
-        const caseFieldChanges = ['formType', 'formName', 'submissionDate', 'submissionTimestamp']
+        const caseFieldChanges = ['applicantName', 'formType', 'formName', 'submissionDate', 'submissionTimestamp']
           .filter(key => stableStringify(oldCase[key]) !== stableStringify(newCase[key]))
           .map(key => ({ key, oldVal: oldCase[key], newVal: newCase[key] }));
 
@@ -2174,7 +2240,7 @@
               <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
             </div>
             <div class="text-sm sm:text-base font-semibold text-slate-900 mt-2.5 leading-tight">${esc(latestDateShort)}</div>
-            <div class="text-xs text-slate-500 mt-1 truncate">${latestItem ? `${esc(latestItem.code)} · ${esc(latestItem.receiptNumber)}` : 'No events'}</div>
+            <div class="text-xs text-slate-500 mt-1 truncate">${latestItem ? `${esc(latestItem.code)} · ${esc(latestItem.applicantName ? `${latestItem.applicantName} · ` : '')}${esc(latestItem.receiptNumber)}` : 'No events'}</div>
           </div>
         `;
 
@@ -2215,7 +2281,7 @@
             if (!isEvent) return false;
           }
           if (q) {
-            const hay = `${c.receiptNumber} ${c.formType} ${c.formName} ${c.classification} ${(c.flags && c.flags.elisChannelType) || ''}`.toLowerCase();
+            const hay = `${c.applicantName || ''} ${c.receiptNumber} ${c.formType} ${c.formName} ${c.classification} ${(c.flags && c.flags.elisChannelType) || ''}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -2313,6 +2379,7 @@
                       <span class="font-mono text-base font-semibold text-slate-900 tracking-tight">${esc(c.receiptNumber)}</span>
                       <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">${esc(c.formType)}</span>
                     </div>
+                    ${c.applicantName ? `<p class="text-sm font-medium text-slate-700 mt-1">${esc(c.applicantName)}</p>` : ''}
                     <p class="text-xs text-slate-500 mt-1 line-clamp-2">${esc(c.formName || 'USCIS Case')}</p>
                   </div>
                   <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border ${clsBadge} shrink-0 text-right max-w-[180px] leading-tight">
@@ -2385,6 +2452,7 @@
             <tr data-receipt="${esc(c.receiptNumber)}" class="case-row hover:bg-slate-50 cursor-pointer transition">
               <td class="px-4 py-3.5">
                 <div class="font-mono font-semibold text-slate-900">${esc(c.receiptNumber)}</div>
+                ${c.applicantName ? `<div class="text-sm font-medium text-slate-700">${esc(c.applicantName)}</div>` : ''}
                 <div class="text-xs text-slate-500">${esc(c.formType)} · ${esc(getCaseDaysInfo(c).label)}</div>
               </td>
               <td class="px-4 py-3.5">
@@ -2465,7 +2533,7 @@
 
         if (q) {
           allItems = allItems.filter(it => {
-            const hay = `${it.receiptNumber} ${it.formType} ${it.code} ${it.meaning} ${it.note} ${it.eventId} ${it.source}`.toLowerCase();
+            const hay = `${it.applicantName || ''} ${it.receiptNumber} ${it.formType} ${it.code} ${it.meaning} ${it.note} ${it.eventId} ${it.source}`.toLowerCase();
             return hay.includes(q);
           });
         }
@@ -2496,6 +2564,7 @@
                       <span class="font-semibold text-sm text-slate-900">${esc(item.code)}</span>
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border ${badgeClass}">${esc(item.source === 'Synthetic' ? 'Synthetic (not NIEM 5.0)' : item.source)}</span>
                       <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 text-slate-700 border border-slate-200">${esc(item.receiptNumber)} · ${esc(item.formType)}</span>
+                      ${item.applicantName ? `<span class="text-xs font-medium text-slate-700">${esc(item.applicantName)}</span>` : ''}
                     </div>
                     <p class="text-sm text-slate-700">${esc(item.meaning)}</p>
                     ${item.note ? `<p class="timeline-event-note text-xs text-slate-600 bg-white/80 border border-slate-200/80 rounded-md px-2.5 py-1.5">${esc(item.note)}</p>` : ''}
@@ -2526,6 +2595,11 @@
         state.selectedReceipt = receiptNumber;
 
         document.getElementById('drawer-title').textContent = c.receiptNumber;
+        const applicantNameEl = document.getElementById('drawer-applicant-name');
+        if (applicantNameEl) {
+          applicantNameEl.textContent = c.applicantName || '';
+          applicantNameEl.classList.toggle('hidden', !c.applicantName);
+        }
         document.getElementById('drawer-form-badge').textContent = c.formType;
         const classBadge = document.getElementById('drawer-class-badge');
         classBadge.textContent = c.classification || 'Active';
@@ -2852,6 +2926,9 @@
           const items = rawCases.map(rc => {
             const { normalized, strippedKeys } = normalizeCasePayload(rc);
             const existing = state.cases.find(c => c.receiptNumber === normalized.receiptNumber) || null;
+            if (!normalized.applicantName && existing && existing.applicantName) {
+              normalized.applicantName = existing.applicantName;
+            }
             const diff = computeDiff(existing, normalized);
             return { normalized, existing, diff, strippedKeys };
           });
@@ -2888,11 +2965,11 @@
           const piiNotice = strippedKeys.length > 0
             ? `<div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 flex items-center gap-2">
                  <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
-                 <span>Automatically stripped PII field(s): <strong class="font-mono">${esc(strippedKeys.join(', '))}</strong></span>
+                 <span>${normalized.applicantName ? 'Applicant name is retained as the case label; raw personal-name field(s) removed: ' : 'Personal-name field(s) removed: '}<strong class="font-mono">${esc(strippedKeys.join(', '))}</strong></span>
                </div>`
             : `<div class="text-[11px] text-slate-500 flex items-center gap-1.5">
                  <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
-                 No PII name fields detected (applicantName / representativeName excluded automatically).
+                 ${normalized.applicantName ? 'Applicant name will be saved with this case.' : 'No applicant name found; other PII name fields are stripped automatically.'}
                </div>`;
 
           let diffRows = '';
@@ -2960,6 +3037,7 @@
                     <span class="font-mono font-semibold text-slate-900">${esc(normalized.receiptNumber)}</span>
                     <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">${esc(normalized.formType)}</span>
                   </div>
+                  ${normalized.applicantName ? `<div class="text-sm font-medium text-slate-700 mt-1">${esc(normalized.applicantName)}</div>` : ''}
                   <div class="text-xs text-slate-500 mt-0.5">${counts.totalCount} timeline events (${counts.apiCount} API + ${counts.silentCount} Silent Update)</div>
                 </div>
                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}">${esc(diff.classification)}</span>
@@ -3066,8 +3144,17 @@
           ...state.cases.map(c => c.receiptNumber),
           ...state.changeHistory.filter(isTrueChangeHistoryEntry).map(h => h.receiptNumber)
         ])).sort();
+        const applicantNames = new Map();
+        state.cases.forEach(c => {
+          if (c.applicantName) applicantNames.set(c.receiptNumber, c.applicantName);
+        });
+        state.changeHistory.forEach(h => {
+          if (h.applicantName && !applicantNames.has(h.receiptNumber)) {
+            applicantNames.set(h.receiptNumber, h.applicantName);
+          }
+        });
         receiptSel.innerHTML = `<option value="all">All Receipts</option>` +
-          receipts.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+          receipts.map(r => `<option value="${esc(r)}">${esc(r)}${applicantNames.has(r) ? ` — ${esc(applicantNames.get(r))}` : ''}</option>`).join('');
         if (receipts.includes(state.historyFilterReceipt)) {
           receiptSel.value = state.historyFilterReceipt;
         } else {
@@ -3104,6 +3191,8 @@
 
         listEl.innerHTML = filtered.map(h => {
           const isExpanded = state.expandedHistoryIds.has(h.id);
+          const currentCase = state.cases.find(c => c.receiptNumber === h.receiptNumber);
+          const applicantName = h.applicantName || (currentCase && currentCase.applicantName) || '';
           const badgeClass = getHistoryBadgeClasses(h.classificationCategory);
           const addedCount = (h.addedEvents || []).length;
           const modCount = (h.modifiedEvents || []).length;
@@ -3257,6 +3346,7 @@
                     <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">${esc(h.formType)}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border ${badgeClass}">${esc(h.classification)}</span>
                   </div>
+                  ${applicantName ? `<p class="text-sm font-medium text-slate-700">${esc(applicantName)}</p>` : ''}
                   <p class="text-xs text-slate-600">${esc(quickSummaryParts.join(' · '))}</p>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
@@ -3306,6 +3396,7 @@
               id: `hist-${normalized.receiptNumber}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               importedAt: importTime,
               receiptNumber: normalized.receiptNumber,
+              applicantName: normalized.applicantName || '',
               formType: normalized.formType,
               classification: 'Initial Snapshot',
               classificationCategory: 'initial',
@@ -3379,6 +3470,7 @@
               id: `hist-${normalized.receiptNumber}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               importedAt: importTime,
               receiptNumber: normalized.receiptNumber,
+              applicantName: normalized.applicantName || '',
               formType: normalized.formType,
               classification: diff.classification,
               classificationCategory: diff.classificationCategory,
@@ -3539,8 +3631,8 @@
           throw new Error('Invalid backup format: expected a JSON backup containing a "cases" array.');
         }
         const strippedSet = new Set();
-        state.cases = stripPII(data.cases, strippedSet);
-        state.changeHistory = Array.isArray(data.changeHistory) ? stripPII(data.changeHistory, strippedSet) : [];
+        state.cases = stripPIIFromRecords(data.cases, strippedSet);
+        state.changeHistory = Array.isArray(data.changeHistory) ? stripPIIFromRecords(data.changeHistory, strippedSet) : [];
         state.expandedHistoryIds.clear();
         saveCases(false);
         renderAll();
@@ -3584,8 +3676,8 @@
           a.remove();
           URL.revokeObjectURL(url);
           const msg = encrypted
-            ? 'Exported AES-GCM encrypted backup JSON (cases + Change History).'
-            : 'Exported sanitized backup JSON (cases + Change History).';
+            ? 'Exported encrypted backup JSON (applicant labels included; other PII stripped).'
+            : 'Exported backup JSON (applicant labels included; other PII stripped).';
           showToast(msg, 'success');
           setInlineMsg('backup-message', msg, 'success');
         } catch (err) {
@@ -3720,8 +3812,8 @@
           throw new Error('Invalid backup format: expected a JSON backup containing a "cases" array.');
         }
         const strippedSet = new Set();
-        const incomingCases = stripPII(data.cases, strippedSet);
-        const incomingHistory = Array.isArray(data.changeHistory) ? stripPII(data.changeHistory, strippedSet) : [];
+        const incomingCases = stripPIIFromRecords(data.cases, strippedSet);
+        const incomingHistory = Array.isArray(data.changeHistory) ? stripPIIFromRecords(data.changeHistory, strippedSet) : [];
 
         const caseMap = new Map();
         state.cases.forEach(c => caseMap.set(c.receiptNumber, c));
@@ -4374,6 +4466,12 @@
         ctx.fillText(truncateText(ctx, c.formName || `Form ${c.formType}`, innerW), innerX, y);
         y += 36;
 
+        ctx.font = '500 20px Inter, ui-sans-serif, system-ui, sans-serif';
+        ctx.fillStyle = palette.sub;
+        const applicantLabel = state.shareMaskName ? 'Applicant: Masked' : `Applicant: ${c.applicantName || 'Not provided'}`;
+        ctx.fillText(truncateText(ctx, applicantLabel, innerW), innerX, y);
+        y += 30;
+
         // Receipt number (masked by default)
         const displayReceipt = state.shareMask ? maskReceiptNumber(c.receiptNumber) : c.receiptNumber;
         ctx.font = '600 24px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -4616,6 +4714,12 @@
         ctx.fillText(truncateText(ctx, String(c.formName || '').toUpperCase(), rw), lx, y);
         y += 32;
 
+        ctx.font = `500 19px ${mono}`;
+        ctx.fillStyle = greyMuted;
+        const applicantLabel = state.shareMaskName ? 'APPLICANT: MASKED' : `APPLICANT: ${String(c.applicantName || 'NOT PROVIDED').toUpperCase()}`;
+        ctx.fillText(truncateText(ctx, applicantLabel, rw), lx, y);
+        y += 30;
+
         ctx.font = `700 22px ${mono}`;
         ctx.fillStyle = grey;
         ctx.fillText(`RECEIPT: ${displayReceipt}`, lx, y);
@@ -4726,7 +4830,9 @@
 
         ctx.font = `700 16px ${mono}`;
         ctx.fillStyle = greyMuted;
-        const footTxt = '>> PII REDACTED // INFORMATIONAL ONLY // NOT LEGAL ADVICE <<';
+        const footTxt = state.shareMaskName
+          ? (state.shareMask ? '>> IDENTITY MASKED // INFORMATIONAL ONLY // NOT LEGAL ADVICE <<' : '>> APPLICANT NAME MASKED // ID SHOWN // NOT LEGAL ADVICE <<')
+          : '>> PERSONAL DETAILS MAY BE VISIBLE // NOT LEGAL ADVICE <<';
         const ftw = ctx.measureText(footTxt).width;
         ctx.fillText(footTxt, (W - ftw) / 2, footerTop + 26);
       }
@@ -4737,6 +4843,7 @@
         state.shareReceipt = receiptNumber;
         state.shareTheme = state.viewMode === 'classic' ? 'classic' : (state.shareTheme === 'dark' ? 'dark' : 'light');
         document.getElementById('share-toggle-mask').checked = state.shareMask;
+        document.getElementById('share-toggle-mask-name').checked = state.shareMaskName;
         document.getElementById('share-toggle-silent').checked = state.shareIncludeSilent;
         setInlineMsg('share-message', '', 'success');
         updateShareControlStyles();
@@ -4897,6 +5004,10 @@
           state.shareMask = e.target.checked;
           renderShareCanvas();
         });
+        document.getElementById('share-toggle-mask-name').addEventListener('change', e => {
+          state.shareMaskName = e.target.checked;
+          renderShareCanvas();
+        });
         document.getElementById('share-toggle-silent').addEventListener('change', e => {
           state.shareIncludeSilent = e.target.checked;
           renderShareCanvas();
@@ -4919,7 +5030,7 @@
             const text = await file.text();
             const data = await parseBackupString(text);
             const result = applyRestoredBackup(data);
-            setInlineMsg('backup-message', `Restored ${result.casesCount} cases and ${result.historyCount} Change History entries${result.strippedCount ? ` (${result.strippedCount} PII field names stripped)` : ''}.`, 'success');
+            setInlineMsg('backup-message', `Restored ${result.casesCount} cases and ${result.historyCount} Change History entries${result.strippedCount ? ` (${result.strippedCount} raw personal-name fields removed; applicant labels preserved)` : ' (applicant labels preserved)'}.`, 'success');
             showToast('Backup restored successfully.', 'success');
           } catch (err) {
             setInlineMsg('backup-message', err.message || 'Could not restore backup file.', 'error');
@@ -5022,7 +5133,7 @@
             <div class="text-center text-slate-400 space-y-2">
               <i data-lucide="git-compare" class="w-8 h-8 mx-auto text-slate-300"></i>
               <p class="text-sm font-medium text-slate-600">No payload loaded yet</p>
-              <p class="text-xs text-slate-500 max-w-xs mx-auto">Paste or upload a USCIS case JSON on the left to automatically strip PII names, decode event codes, and diff against any stored snapshot with the same receipt number.</p>
+              <p class="text-xs text-slate-500 max-w-xs mx-auto">Paste or upload USCIS case JSON to retain the applicant name as a case label, strip other PII, decode event codes, and compare against the saved snapshot.</p>
             </div>
           `;
           if (window.lucide) lucide.createIcons();
